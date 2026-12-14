@@ -35,7 +35,7 @@ final class Practice: ObservableObject {
     private var playback: Task<Void, Never>?
     private var matchedPitches = Set<Int>()
     private var chordStart: TimeInterval?
-    private lazy var piano = PianoOutput()
+    private var piano: PianoOutput?
     private lazy var microphone = MicrophoneInput()
     private lazy var midi = MIDIInput()
 
@@ -88,9 +88,10 @@ final class Practice: ObservableObject {
         guard !moments.isEmpty, let score else { return }
         stopListening()
         if finished { reset() }
-        do { try piano.prepare() } catch {
+        let output: PianoOutput
+        do { output = try preparePiano() } catch {
             self.error = "无法播放示范，请检查音频输出后再试。"
-            piano.stop()
+            piano?.stop()
             return
         }
         isPlaying = true
@@ -108,14 +109,14 @@ final class Practice: ObservableObject {
                 position = index
                 for group in Dictionary(grouping: moment.notes, by: \.pitch).values {
                     guard let note = group.max(by: { $0.duration < $1.duration }) else { continue }
-                    piano.play(note.pitch, duration: note.duration / rate, count: moment.notes.count)
+                    output.play(note.pitch, duration: note.duration / rate, count: moment.notes.count)
                 }
             }
             try? await clock.sleep(until: started.advanced(by: .seconds(max(0, (score.end - origin) / rate))))
             guard !Task.isCancelled else { return }
             isPlaying = false
             finished = true
-            piano.stop()
+            output.stop()
             playback = nil
         }
     }
@@ -175,8 +176,7 @@ final class Practice: ObservableObject {
         guard !isPlaying else { return }
         if isListening || startingInput { return }
         do {
-            try piano.prepare()
-            piano.play(pitch, duration: 0.32)
+            try preparePiano().play(pitch, duration: 0.32)
         } catch {
             self.error = "无法播放琴键，请检查音频输出后再试。"
         }
@@ -217,11 +217,18 @@ final class Practice: ObservableObject {
         feedback = .correct
     }
 
+    private func preparePiano() throws -> PianoOutput {
+        let output = piano ?? PianoOutput()
+        piano = output
+        try output.prepare()
+        return output
+    }
+
     private func stopPlayback() {
         playback?.cancel()
         playback = nil
         isPlaying = false
-        piano.stop()
+        piano?.stop()
     }
 
     private func stopListening() {

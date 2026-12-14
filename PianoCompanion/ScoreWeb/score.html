@@ -44,16 +44,12 @@
     send("error");
   }
 
-  function drawScore() {
-    score.replaceChildren(measureHighlight, playhead);
-    const pages = toolkit.getPageCount();
-    for (let page = 1; page <= pages; page++) {
-      const svg = new DOMParser().parseFromString(toolkit.renderToSVG(page), "image/svg+xml");
-      score.append(document.importNode(svg.documentElement, true));
-    }
+  function drawPage(page) {
+    const svg = new DOMParser().parseFromString(toolkit.renderToSVG(page), "image/svg+xml");
+    score.append(document.importNode(svg.documentElement, true));
   }
 
-  function loadScore(musicXML, title) {
+  async function loadScore(musicXML, title) {
     try {
       document.getElementById("title").textContent = title;
       toolkit.setOptions({
@@ -63,6 +59,12 @@
         breaks: "auto", spacingSystem: 14, minLastJustification: 0
       });
       if (!toolkit.loadData(musicXML)) throw Error("MusicXML could not be loaded");
+      const pages = toolkit.getPageCount();
+      score.replaceChildren(measureHighlight, playhead);
+      drawPage(1);
+      // Let WebKit paint the first page before building the playback data.
+      await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
       const mei = new DOMParser().parseFromString(toolkit.getMEI(), "application/xml");
       const measures = [...mei.getElementsByTagNameNS("*", "measure")];
       measureInfo = new Map(measures.map((measure, index) => [xmlID(measure), index + 1]));
@@ -88,7 +90,12 @@
       const noteIDs = new Set(starts.flatMap(entry => entry.on));
       const end = timemap.at(-1)?.tstamp / 1000 || 0;
       const resolved = new Map();
+      let deadline = performance.now() + 16;
       for (const id of noteIDs) {
+        if (performance.now() >= deadline) {
+          await new Promise(resolve => setTimeout(resolve, 0));
+          deadline = performance.now() + 16;
+        }
         const original = noteInfo.has(id) ? id : id.replace(/-rend\d+$/, "");
         const values = toolkit.getMIDIValuesForElement(id);
         const info = noteInfo.get(original);
@@ -101,7 +108,10 @@
         return {time: entry.tstamp / 1000, measure: noteInfo.get(notes[0]?.id)?.measure || 1, notes};
       }).filter(entry => entry.notes.length);
       if (!moments.length || !Number.isFinite(end)) throw Error("No notes");
-      drawScore();
+      for (let page = 2; page <= pages; page++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        drawPage(page);
+      }
       send("loaded", JSON.stringify({moments, measures: measures.map((_, index) => index + 1), end}));
     } catch (error) {
       send("error", String(error));

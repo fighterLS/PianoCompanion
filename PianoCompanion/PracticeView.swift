@@ -7,6 +7,7 @@ struct PracticeView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var practice = Practice()
     @State private var xml: String?
+    @State private var scoreReady = false
     @State private var scoreFailed = false
     @State private var webID = UUID()
     @State private var showMeasures = false
@@ -36,7 +37,7 @@ struct PracticeView: View {
         .foregroundStyle(Studio.ink)
         .background(Studio.white.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task { loadXML() }
+        .task(id: webID) { await loadXML() }
         .onDisappear { practice.stop() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { practice.stop() }
@@ -64,19 +65,24 @@ struct PracticeView: View {
                           playing: practice.isPlaying,
                           onLoad: { score in
                               practice.configure(score)
+                              scoreReady = true
                               startDefaultListening()
-                          }, onError: { practice.stop(); scoreFailed = true },
+                          }, onError: { practice.stop(); scoreReady = false; scoreFailed = true },
                           onNote: practice.seekNote, onMeasure: practice.seekMeasure,
                           onBackgroundTap: { showControls.toggle(); if !showControls { showKeyboard = false } })
                     .id(webID)
-                if practice.measures.isEmpty {
+                if !scoreReady {
                     ProgressView("正在排版曲谱").allowsHitTesting(false)
                 }
             } else if scoreFailed {
                 ContentUnavailableView {
                     Label("无法读取这份曲谱", systemImage: "music.note.list")
                 } actions: {
-                    Button("重试") { loadXML() }.buttonStyle(.bordered)
+                    Button("重试") {
+                        xml = nil
+                        scoreFailed = false
+                        webID = UUID()
+                    }.buttonStyle(.bordered)
                 }
             } else {
                 ProgressView()
@@ -228,7 +234,7 @@ struct PracticeView: View {
         .frame(minHeight: 52)
     }
 
-    private var canPractice: Bool { !practice.moments.isEmpty && !scoreFailed }
+    private var canPractice: Bool { scoreReady && !practice.moments.isEmpty }
 
     private var feedback: some View {
         let content: (String, String, Color)
@@ -329,13 +335,15 @@ struct PracticeView: View {
         practice.startListening(automatically: true)
     }
 
-    private func loadXML() {
+    private func loadXML() async {
         do {
-            xml = try piece.musicXML()
-            webID = UUID()
-            scoreFailed = false
+            let source = try await Task.detached(priority: .userInitiated) { [piece] in
+                try piece.musicXML()
+            }.value
+            try Task.checkCancellation()
+            xml = source
         } catch {
-            scoreFailed = true
+            if !Task.isCancelled { scoreFailed = true }
         }
     }
 }

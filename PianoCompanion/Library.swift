@@ -81,7 +81,7 @@ struct ScoreMoment: Decodable, Hashable, Identifiable {
     var id: Double { time }
 }
 
-struct ScoreData: Decodable {
+struct ScoreData: Decodable, Sendable {
     let moments: [ScoreMoment]
     let measures: [Int]
     let end: Double
@@ -102,18 +102,28 @@ enum ImportError: LocalizedError {
 
 @MainActor
 final class LibraryStore: ObservableObject {
-    @Published private(set) var imported: [Piece]
+    @Published private(set) var imported: [Piece] = []
+    @Published private(set) var isLoaded = false
     @AppStorage("recentPiece") var recentPiece = ""
-    private let index: URL
+    private let index = LibraryStore.directory.appendingPathComponent("library.json")
+    private var indexLoad: Task<[Piece], Never>?
 
     nonisolated static let directory = URL.applicationSupportDirectory.appendingPathComponent("ImportedScores", isDirectory: true)
 
-    init() {
-        index = Self.directory.appendingPathComponent("library.json")
-        let pieces = (try? JSONDecoder().decode([Piece].self, from: Data(contentsOf: index))) ?? []
-        imported = pieces.filter {
-            FileManager.default.fileExists(atPath: Self.directory.appendingPathComponent("\($0.id).musicxml").path)
+    func load() async {
+        guard !isLoaded else { return }
+        let task = indexLoad ?? Task.detached(priority: .userInitiated) { [index] in
+            let pieces = (try? JSONDecoder().decode([Piece].self, from: Data(contentsOf: index))) ?? []
+            return pieces.filter {
+                FileManager.default.fileExists(atPath: Self.directory.appendingPathComponent("\($0.id).musicxml").path)
+            }
         }
+        indexLoad = task
+        let pieces = await task.value
+        guard !isLoaded else { return }
+        imported = pieces
+        isLoaded = true
+        indexLoad = nil
     }
 
     func add(_ url: URL, for entry: ExamEntry? = nil) async throws -> Piece {
@@ -134,6 +144,7 @@ final class LibraryStore: ObservableObject {
                               bpm: reader.bpm, measureCount: reader.measures)
             return (piece, data)
         }.value
+        await load()
         let file = Self.directory.appendingPathComponent("\(piece.id).musicxml")
         try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
         let previous = try? Data(contentsOf: file)

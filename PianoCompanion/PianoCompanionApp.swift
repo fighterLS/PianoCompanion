@@ -69,7 +69,9 @@ struct LibraryView: View {
                             switch category {
                             case .exam: examRows
                             case .builtIn: pieceRows(Piece.builtIn)
-                            case .imported: pieceRows(store.imported)
+                            case .imported:
+                                if store.isLoaded { pieceRows(store.imported) }
+                                else { ProgressView() }
                             }
                         }
                         .frame(maxWidth: 840)
@@ -88,6 +90,7 @@ struct LibraryView: View {
                 PracticeView(piece: piece)
             }
         }
+        .task { await store.load() }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.xml, .init(filenameExtension: "musicxml") ?? .xml]) { result in
             let entry = importEntry
             importEntry = nil

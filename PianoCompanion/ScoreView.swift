@@ -45,8 +45,10 @@ struct ScoreView: UIViewRepresentable {
     static func dismantleUIView(_ uiView: WKWebView, coordinator: Coordinator) {
         uiView.configuration.userContentController.removeScriptMessageHandler(forName: "score")
         uiView.navigationDelegate = nil
+        coordinator.web = nil
     }
 
+    @MainActor
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         var parent: ScoreView
         weak var web: WKWebView?
@@ -60,18 +62,25 @@ struct ScoreView: UIViewRepresentable {
                   let kind = body["kind"] as? String else { return }
             switch kind {
             case "ready":
-                web?.callAsyncJavaScript("loadScore(xml, title)", arguments: ["xml": parent.xml, "title": parent.title], in: nil, in: .page) { [weak self] result in
-                    if case .failure = result { self?.parent.onError() }
+                web?.callAsyncJavaScript("await loadScore(xml, title)", arguments: ["xml": parent.xml, "title": parent.title], in: nil, in: .page) { [weak self] result in
+                    guard let self, web != nil else { return }
+                    if case .failure = result { parent.onError() }
                 }
             case "loaded":
-                guard let value = body["value"] as? String,
-                      let data = try? JSONDecoder().decode(ScoreData.self, from: Data(value.utf8)) else {
+                guard let value = body["value"] as? String else {
                     parent.onError()
                     return
                 }
-                loaded = true
-                parent.onLoad(data)
-                updateMark()
+                Task { [weak self] in
+                    let data = await Task.detached(priority: .userInitiated) {
+                        try? JSONDecoder().decode(ScoreData.self, from: Data(value.utf8))
+                    }.value
+                    guard let self, web != nil else { return }
+                    guard let data else { parent.onError(); return }
+                    loaded = true
+                    parent.onLoad(data)
+                    updateMark()
+                }
             case "seekNote":
                 if let value = body["value"] as? String { parent.onNote(value) }
             case "seekMeasure":
