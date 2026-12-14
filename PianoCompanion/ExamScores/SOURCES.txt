@@ -1,0 +1,67 @@
+Textbook catalogue: China Conservatory of Music social arts examination
+textbook, Piano Grades 1-6, China Youth Publishing Group, ISBN 9787515356921.
+
+These files are independently published editions of the listed compositions.
+They are not scans or transcriptions of the examination textbook.
+
+ccm-2-b3.musicxml
+Johann Friedrich Burgmuller, La candeur (Innocence), Op. 100 No. 5.
+Typeset for Mutopia by Bas Wassink from Collection Litolff.
+Public Domain. Unmodified Rolls MusicXML export, extracted from MXL.
+https://rolls.orchestrion.app/s/burgmuller-op100-05-innocence/
+https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=214
+
+ccm-2-c2.musicxml
+Robert Schumann, Soldatenmarsch (Soldiers' March), Op. 68 No. 2.
+Typeset for Mutopia by Philippe Hezaine from the Peters edition.
+Creative Commons Attribution-ShareAlike 2.5 Generic.
+Unmodified Rolls MusicXML export, extracted from MXL.
+https://rolls.orchestrion.app/s/schumann-album-soldiers-march/
+https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=650
+https://creativecommons.org/licenses/by-sa/2.5/
+
+ccm-4-a2.musicxml
+George Frideric Handel, Suite in D minor, HWV 437, IV. Sarabande.
+Noctave, d'apres la saisie MuseScore de Luis A. Urbina S. (CC0) /
+jeu de donnees PDMX, CC BY 4.0.
+Unmodified Noctave MusicXML export, extracted from MXL.
+https://noctavepiano.com/en/sheet-music/handel-sarabande-hwv437/
+https://creativecommons.org/licenses/by/4.0/
+
+ccm-4-b2.musicxml
+Johann Sebastian Bach, Prelude in D minor, BWV 935.
+Typeset for Mutopia by Hajo Dezelski from Bach-Gesellschaft vol. 36.
+CC BY-SA 3.0. Unmodified Rolls MusicXML export, extracted from MXL.
+https://rolls.orchestrion.app/s/bach-little-prelude-bwv935/
+https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1573
+https://creativecommons.org/licenses/by-sa/3.0/
+
+ccm-4-b3.musicxml
+Frederic Chopin, Waltz in A minor, B. 150.
+Public domain, musetrainer/library via Piano Soloist.
+Unmodified MusicXML from the downloadable MXL.
+https://pianosoloist.app/songs/chopin-waltz-aminor-b150
+
+ccm-5-a2.musicxml
+Johann Sebastian Bach, Invention No. 4 in D minor, BWV 775.
+Public Domain Mark 1.0, PDMX #69286 via Piano Soloist.
+Unmodified MusicXML from the downloadable MXL.
+https://pianosoloist.app/songs/bach-invention-no4-bwv775
+
+ccm-5-b2.musicxml
+Johann Sebastian Bach, Sinfonia No. 1 in C major, BWV 787.
+Public domain. Noctave MusicXML from Olivier Vermersch's Mutopia edition.
+Unmodified Noctave MusicXML export, extracted from MXL.
+https://noctavepiano.com/en/free-library/bach-sinfonia-1-bwv-787/
+https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=142
+
+ccm-6-a2.musicxml
+Johann Sebastian Bach, Sinfonia No. 4 in D minor, BWV 790.
+Public domain. Noctave MusicXML from Olivier Vermersch's Mutopia edition.
+Unmodified Noctave MusicXML export, extracted from MXL.
+https://noctavepiano.com/en/free-library/bach-sinfonia-4-bwv-790/
+https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=172
+
+The catalogue links to 53 Qinpu123 reference pages labelled 2019.
+For Xinjiang Dance, the available reference is Tan8's 2026 VIP listing.
+https://www.tan8.com/yuepu-84692.html

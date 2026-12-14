@@ -1,0 +1,110 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		A00000000000000000000001 = {
+			isa = PBXProject;
+			attributes = { LastUpgradeCheck = 2630; };
+			buildConfigurationList = A00000000000000000000007;
+			developmentRegion = "zh-Hans";
+			knownRegions = ("zh-Hans", en, Base);
+			mainGroup = A00000000000000000000002;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A00000000000000000000004;
+			targets = (A00000000000000000000003,);
+		};
+		A00000000000000000000002 = {
+			isa = PBXGroup;
+			children = (A00000000000000000000005, A00000000000000000000004,);
+			sourceTree = "<group>";
+		};
+		A00000000000000000000003 = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A00000000000000000000008;
+			buildPhases = (A00000000000000000000009, A0000000000000000000000A, A0000000000000000000000B,);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A00000000000000000000005,);
+			name = PianoCompanion;
+			productName = PianoCompanion;
+			productReference = A00000000000000000000006;
+			productType = "com.apple.product-type.application";
+		};
+		A00000000000000000000004 = {
+			isa = PBXGroup;
+			children = (A00000000000000000000006,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000005 = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			explicitFileTypes = {};
+			explicitFolders = (ScoreWeb, ExamScores,);
+			path = PianoCompanion;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000006 = {
+			isa = PBXFileReference;
+			explicitFileType = wrapper.application;
+			path = PianoCompanion.app;
+			sourceTree = BUILT_PRODUCTS_DIR;
+		};
+		A00000000000000000000007 = { isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000C, A0000000000000000000000D,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A00000000000000000000008 = { isa = XCConfigurationList; buildConfigurations = (A0000000000000000000000E, A0000000000000000000000F,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A00000000000000000000009 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000A = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000B = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		A0000000000000000000000C = {
+			isa = XCBuildConfiguration;
+			buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ENABLE_TESTABILITY = YES; };
+			name = Debug;
+		};
+		A0000000000000000000000D = {
+			isa = XCBuildConfiguration;
+			buildSettings = { ALWAYS_SEARCH_USER_PATHS = NO; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_VERSION = 5.0; };
+			name = Release;
+		};
+		A0000000000000000000000E = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "琴伴";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "琴伴用麦克风在本机识别琴声，提供音符练习反馈。";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pianocompanion.practice;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A0000000000000000000000F = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "琴伴";
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "琴伴用麦克风在本机识别琴声，提供音符练习反馈。";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UIRequiresFullScreen = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				MARKETING_VERSION = 0.1.0;
+				CURRENT_PROJECT_VERSION = 1;
+				PRODUCT_BUNDLE_IDENTIFIER = com.pianocompanion.practice;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+	};
+	rootObject = A00000000000000000000001;
+}

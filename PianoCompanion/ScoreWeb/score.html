@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'">
+<style>
+  body { margin: 0; color: #23342f; background: #fffefa; padding: 10px 0 var(--clearance, 45px); }
+  h1 { margin: 6px 20px 4px; text-align: center; font: 600 20px system-ui; overflow-wrap: anywhere; }
+  #score > svg { display: block; width: 100%; max-width: 1250px; height: auto; margin: 0 auto; }
+  .active-note { color: #087c6b; fill: #087c6b; stroke: #087c6b; }
+  .active-note.left { color: #8a532d; fill: #8a532d; stroke: #8a532d; }
+  .dimmed { opacity: .35; }
+  #score:not(.fingering) .fing { visibility: hidden; }
+</style>
+<script src="verovio-toolkit-wasm.js"></script>
+</head>
+<body>
+<h1 id="title"></h1>
+<main id="score" aria-label="五线谱"></main>
+<script>
+  const score = document.getElementById("score");
+  const send = (kind, value = null) => window.webkit.messageHandlers.score.postMessage({kind, value});
+  const xmlID = element => element.getAttribute("xml:id");
+  let toolkit, noteInfo, measureInfo, active = [], selectedNote = null, previousClearance;
+
+  if (window.verovio) {
+    verovio.module.onRuntimeInitialized = () => {
+      toolkit = new verovio.toolkit();
+      send("ready");
+    };
+  } else {
+    send("error");
+  }
+
+  function drawScore() {
+    score.replaceChildren();
+    const pages = toolkit.getPageCount();
+    for (let page = 1; page <= pages; page++) {
+      const svg = new DOMParser().parseFromString(toolkit.renderToSVG(page), "image/svg+xml");
+      score.append(document.importNode(svg.documentElement, true));
+    }
+  }
+
+  function loadScore(musicXML, title) {
+    try {
+      document.getElementById("title").textContent = title;
+      toolkit.setOptions({
+        pageWidth: 2150, pageHeight: 3800, adjustPageHeight: true, scale: 27,
+        svgViewBox: true, pageMarginTop: 30, pageMarginBottom: 34,
+        pageMarginLeft: 60, pageMarginRight: 60, header: "none", footer: "none",
+        breaks: "auto", spacingSystem: 14, minLastJustification: 0
+      });
+      if (!toolkit.loadData(musicXML)) throw Error("MusicXML could not be loaded");
+      const mei = new DOMParser().parseFromString(toolkit.getMEI(), "application/xml");
+      const measures = [...mei.getElementsByTagNameNS("*", "measure")];
+      measureInfo = new Map(measures.map((measure, index) => [xmlID(measure), index + 1]));
+      noteInfo = new Map();
+      const fingers = new Map([...mei.getElementsByTagNameNS("*", "fing")].map(element =>
+        [(element.getAttribute("startid") || "").slice(1), Number(element.textContent.trim())]
+      ));
+      for (const note of mei.getElementsByTagNameNS("*", "note")) {
+        let parent = note.parentElement, hand = 1, measure = 1;
+        while (parent) {
+          if (parent.localName === "staff") hand = Number(note.getAttribute("staff") || parent.getAttribute("n")) === 2 ? 2 : 1;
+          if (parent.localName === "measure") {
+            measure = measureInfo.get(xmlID(parent)) || measure;
+            break;
+          }
+          parent = parent.parentElement;
+        }
+        const id = xmlID(note), finger = fingers.get(id);
+        noteInfo.set(id, {hand, measure, finger: Number.isInteger(finger) && finger >= 1 && finger <= 5 ? finger : null});
+      }
+      const timemap = toolkit.renderToTimemap({includeMeasures: true});
+      const starts = timemap.filter(entry => entry.on?.length);
+      const noteIDs = new Set(starts.flatMap(entry => entry.on));
+      const end = timemap.at(-1)?.tstamp / 1000 || 0;
+      const resolved = new Map();
+      for (const id of noteIDs) {
+        const original = noteInfo.has(id) ? id : id.replace(/-rend\d+$/, "");
+        const values = toolkit.getMIDIValuesForElement(id);
+        const info = noteInfo.get(original);
+        if (!info || !Number.isInteger(values.pitch) || values.pitch < 21 || values.pitch > 108) continue;
+        resolved.set(id, {id: original, pitch: values.pitch, hand: info.hand, finger: info.finger,
+          duration: Math.max(.08, values.duration / 1000 || .25)});
+      }
+      const moments = starts.map(entry => {
+        const notes = entry.on.map(id => resolved.get(id)).filter(Boolean);
+        return {time: entry.tstamp / 1000, measure: noteInfo.get(notes[0]?.id)?.measure || 1, notes};
+      }).filter(entry => entry.notes.length);
+      if (!moments.length || !Number.isFinite(end)) throw Error("No notes");
+      drawScore();
+      send("loaded", JSON.stringify({moments, measures: measures.map((_, index) => index + 1), end}));
+    } catch (error) {
+      send("error", String(error));
+    }
+  }
+
+  function markState(ids, mode, showFingers, clearance) {
+    document.body.style.setProperty("--clearance", `${clearance}px`);
+    score.classList.toggle("fingering", showFingers);
+    score.querySelectorAll(".staff").forEach(element => {
+      const notes = [...element.querySelectorAll(".note")];
+      const hand = notes.map(note => noteInfo?.get(note.id)?.hand).find(Boolean);
+      element.classList.toggle("dimmed", hand !== undefined && mode !== 0 && hand !== mode);
+    });
+    for (const element of active) element.classList.remove("active-note", "left");
+    active = ids.map(id => document.getElementById(id)).filter(Boolean);
+    for (const element of active) {
+      element.classList.add("active-note");
+      if (noteInfo?.get(element.id)?.hand === 2) element.classList.add("left");
+    }
+    const note = active[0];
+    if (note && (note !== selectedNote || clearance !== previousClearance)) {
+      selectedNote = note;
+      const system = note.closest(".system");
+      const bounds = system?.getBoundingClientRect();
+      const noteBounds = note.getBoundingClientRect();
+      if (bounds && (bounds.top < 4 || bounds.bottom > innerHeight - clearance)) {
+        const top = bounds.height > innerHeight - clearance - 12 ? noteBounds.top : bounds.top;
+        window.scrollTo({top: Math.max(0, scrollY + top - 9), behavior: "smooth"});
+      }
+    }
+    previousClearance = clearance;
+  }
+
+  score.addEventListener("click", event => {
+    const note = event.target.closest(".note");
+    if (note && noteInfo?.has(note.id)) {
+      send("seekNote", note.id);
+      return;
+    }
+    const measure = event.target.closest(".measure");
+    if (measureInfo?.has(measure?.id)) send("seekMeasure", measureInfo.get(measure.id));
+    else send("backgroundTap");
+  });
+  document.getElementById("title").addEventListener("click", () => send("backgroundTap"));
+  document.body.addEventListener("click", event => {
+    if (event.target === document.body || event.target === document.documentElement) send("backgroundTap");
+  });
+</script>
+</body>
+</html>

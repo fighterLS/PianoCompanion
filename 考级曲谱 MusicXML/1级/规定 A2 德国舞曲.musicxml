@@ -1,0 +1,2232 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<score-partwise version='4.0'>
+  <work><work-title>德国舞曲</work-title></work><identification>
+    <encoding>
+      <software>Audiveris 5.11.0</software>
+      <supports attribute='new-system' element='print' type='yes' value='yes'/>
+      <supports attribute='new-page' element='print' type='yes' value='yes'/>
+      <supports element='accidental' type='yes'/>
+      <supports element='beam' type='yes'/>
+      <supports element='stem' type='yes'/>
+      <software>ProxyMusic 4.0.3</software>
+      <encoding-date>2026-12-14</encoding-date>
+    </encoding>
+    <source>https://www.qinpu123.com/qiyue/gangqin/464548.html</source>
+    
+  </identification>
+  <defaults>
+    <scaling>
+      <millimeters>7.7893</millimeters>
+      <tenths>40</tenths>
+    </scaling>
+    <page-layout>
+      <page-height>1617</page-height>
+      <page-width>1270</page-width>
+      <page-margins type='both'>
+        <left-margin>80</left-margin>
+        <right-margin>80</right-margin>
+        <top-margin>80</top-margin>
+        <bottom-margin>80</bottom-margin>
+      </page-margins>
+    </page-layout>
+    <lyric-font font-family='Sans Serif' font-size='10'/>
+  </defaults>
+  <part-list>
+    <score-part id='P1'>
+      <part-name>Piano</part-name>
+      <part-abbreviation>Piano</part-abbreviation>
+      <score-instrument id='P1-I1'>
+        <instrument-name>Acoustic Grand Piano</instrument-name>
+      </score-instrument>
+      <midi-instrument id='P1-I1'>
+        <midi-channel>1</midi-channel>
+        <midi-program>1</midi-program>
+        <volume>78</volume>
+      </midi-instrument>
+    </score-part>
+  </part-list>
+  <!--= = = = = = = = = = = = = = = = = = = = = = = = = = = = =-->
+  <part id='P1'>
+    <!--=======================================================-->
+    <measure number='1' width='300'>
+      <print>
+        <system-layout>
+          <system-margins>
+            <left-margin>100</left-margin>
+            <right-margin>87</right-margin>
+          </system-margins>
+          <top-system-distance>204</top-system-distance>
+        </system-layout>
+        <staff-layout number='2'>
+          <staff-distance>87</staff-distance>
+        </staff-layout>
+        <measure-numbering>system</measure-numbering>
+      </print>
+      <attributes>
+        <divisions>2</divisions>
+        <key>
+          <fifths>2</fifths>
+        </key>
+        <time>
+          <beats>3</beats>
+          <beat-type>4</beat-type>
+        </time>
+        <staves>2</staves>
+        <clef number='1'>
+          <sign>G</sign>
+          <line>2</line>
+        </clef>
+        <clef number='2'>
+          <sign>F</sign>
+          <line>4</line>
+        </clef>
+        <staff-details print-object='yes'/>
+      </attributes>
+      <direction placement='below'>
+        <direction-type>
+          <dynamics default-y='-64' relative-x='-4'>
+            <f/>
+          </dynamics>
+        </direction-type>
+        <staff>1</staff>
+        <sound dynamics='100'/>
+      </direction>
+      <note default-x='130'>
+        <pitch>
+          <step>D</step>
+          <octave>6</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <tenuto default-y='72' placement='above'/>
+            <staccato default-y='35' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='185'>
+        <pitch>
+          <step>D</step>
+          <octave>6</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='35' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='239'>
+        <pitch>
+          <step>D</step>
+          <octave>6</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='35' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='130'>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='26' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='185'>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='26' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='239'>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='26' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='2' width='231'>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='74'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='134'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-36'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <slur bezier-x='31' bezier-y='26' default-x='3' default-y='6' number='1' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='180'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-34'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='12' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='74'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='12' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='134'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>3</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>5</voice>
+        <type>eighth</type>
+        <stem default-y='-46'>down</stem>
+        <staff>2</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <slur bezier-x='30' bezier-y='25' default-x='2' default-y='-4' number='2' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='180'>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>5</voice>
+        <type>eighth</type>
+        <stem default-y='-43'>down</stem>
+        <staff>2</staff>
+        <beam number='1'>end</beam>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='3' width='202'>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+          <slur bezier-x='-37' bezier-y='13' default-x='6' default-y='22' number='1' type='stop'/>
+        </notations>
+      </note>
+      <note default-x='75'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='135'>
+        <pitch>
+          <step>D</step>
+          <octave>6</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='35' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <slur bezier-x='-37' bezier-y='15' default-x='7' default-y='12' number='2' type='stop'/>
+        </notations>
+      </note>
+      <note default-x='75'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='12' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='135'>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-20'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='26' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='4' width='191'>
+      <note default-x='14'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+      </note>
+      <note default-x='92'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-27'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <articulations>
+            <staccato default-y='32' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <direction placement='above'>
+        <direction-type>
+          <dynamics default-y='69' relative-x='-7'>
+            <sf/>
+          </dynamics>
+        </direction-type>
+        <staff>1</staff>
+      </direction>
+      <note default-x='139'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-36'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='14'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>4</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='93'>
+        <rest>
+          <display-step>D</display-step>
+          <display-octave>3</display-octave>
+        </rest>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='5' width='299'>
+      <print new-system='yes'>
+        <system-layout>
+          <system-margins>
+            <left-margin>100</left-margin>
+            <right-margin>87</right-margin>
+          </system-margins>
+          <system-distance>164</system-distance>
+        </system-layout>
+        <staff-layout number='2'>
+          <staff-distance>83</staff-distance>
+        </staff-layout>
+      </print>
+      <attributes>
+        <staff-details print-object='yes'/>
+      </attributes>
+      <note default-x='100'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-43'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='5' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='155'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-43'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='5' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='211'>
+        <pitch>
+          <step>B</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <articulations>
+            <staccato default-y='37' placement='above'/>
+          </articulations>
+          <slur bezier-x='32' bezier-y='20' default-x='1' default-y='20' number='1' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='251'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-30'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <direction placement='below'>
+        <direction-type>
+          <dynamics default-y='-58' relative-x='2'>
+            <f/>
+          </dynamics>
+        </direction-type>
+        <staff>2</staff>
+        <sound dynamics='100'/>
+      </direction>
+      <note default-x='100'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-43'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='11' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='100'>
+        <chord/>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-43'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='154'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-43'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='11' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='155'>
+        <chord/>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-43'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='211'>
+        <rest>
+          <display-step>D</display-step>
+          <display-octave>3</display-octave>
+        </rest>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='6' width='214'>
+      <note default-x='15'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+          <slur bezier-x='-29' bezier-y='26' default-x='2' default-y='11' number='1' type='stop'/>
+        </notations>
+      </note>
+      <note default-x='70'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='126'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-34'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+            <staccatissimo default-y='26' placement='above'/>
+          </articulations>
+          <slur bezier-x='134' bezier-y='25' default-x='7' default-y='11' number='1' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='166'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='15'>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='16' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='15'>
+        <chord/>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='70'>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='16' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='70'>
+        <chord/>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='126'>
+        <rest>
+          <display-step>D</display-step>
+          <display-octave>3</display-octave>
+        </rest>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='7' width='267'>
+      <note default-x='15'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+      </note>
+      <note default-x='56'>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='97'>
+        <pitch>
+          <step>B</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='138'>
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='178'>
+        <pitch>
+          <step>B</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='220'>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='16'>
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-68'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='16'>
+        <chord/>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-68'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='97'>
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-68'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='97'>
+        <chord/>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-68'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='179'>
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-68'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='179'>
+        <chord/>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-68'>down</stem>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='8' width='144'>
+      <note default-x='15'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <dot/>
+        <stem default-y='-43'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <slur bezier-x='-136' bezier-y='15' default-x='11' default-y='6' number='1' type='stop'/>
+        </notations>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='15'>
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>6</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <dot/>
+        <stem default-y='-53'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <tenuto default-y='5' placement='above'/>
+            <staccatissimo default-y='-71' placement='below'/>
+            <staccato default-y='-55' placement='below'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='15'>
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>3</octave>
+        </pitch>
+        <duration>6</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <dot/>
+        <stem default-y='-53'>down</stem>
+        <staff>2</staff>
+      </note>
+      <barline location='right'>
+        <bar-style>light-heavy</bar-style>
+        <repeat direction='backward'/>
+      </barline>
+    </measure>
+    <!--=======================================================-->
+    <measure number='9' width='288'>
+      <print new-system='yes'>
+        <system-layout>
+          <system-margins>
+            <left-margin>100</left-margin>
+            <right-margin>87</right-margin>
+          </system-margins>
+          <system-distance>164</system-distance>
+        </system-layout>
+        <staff-layout number='2'>
+          <staff-distance>92</staff-distance>
+        </staff-layout>
+      </print>
+      <attributes>
+        <staff-details print-object='yes'/>
+      </attributes>
+      <barline location='left'>
+        <bar-style>heavy-light</bar-style>
+        <repeat direction='forward'/>
+      </barline>
+      <direction placement='below'>
+        <direction-type>
+          <dynamics default-y='-67' relative-x='0'>
+            <mp/>
+          </dynamics>
+        </direction-type>
+        <staff>1</staff>
+        <sound dynamics='67'/>
+      </direction>
+      <note default-x='111'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='169'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='224'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='111'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='111'>
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='111'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='169'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='169'>
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='169'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='224'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='224'>
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='224'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='10' width='263'>
+      <note default-x='22'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <slur bezier-x='68' bezier-y='21' default-x='6' default-y='16' number='1' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='62'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <accidental>natural</accidental>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='100'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='139'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='178'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='217'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <direction placement='below'>
+        <direction-type>
+          <dynamics default-y='-54' relative-x='1'>
+            <p/>
+          </dynamics>
+        </direction-type>
+        <staff>2</staff>
+        <sound dynamics='56'/>
+      </direction>
+      <note default-x='23'>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+            <staccatissimo default-y='-78' placement='below'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='13'>
+        <chord/>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='22'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='101'>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='91'>
+        <chord/>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='101'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='178'>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='169'>
+        <chord/>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='177'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='11' width='204'>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+          <slur bezier-x='-69' bezier-y='13' default-x='1' default-y='25' number='1' type='stop'/>
+        </notations>
+      </note>
+      <note default-x='67'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='22' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='120'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <accidental>natural</accidental>
+        <stem default-y='-33'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <slur bezier-x='28' bezier-y='26' default-x='1' default-y='11' number='1' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='159'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='15'>
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='15'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='67'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='67'>
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='67'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='120'>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='31' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='109'>
+        <chord/>
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='119'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-28'>down</stem>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='12' width='170'>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <slur bezier-x='-34' bezier-y='13' default-x='2' default-y='26' number='1' type='stop'/>
+        </notations>
+      </note>
+      <note default-x='82'>
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-27'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <articulations>
+            <staccato default-y='37' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='122'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-36'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='15'>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>4</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='15'>
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>4</octave>
+        </pitch>
+        <duration>4</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='15'>
+        <chord/>
+        <pitch>
+          <step>E</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>4</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <stem default-y='-33'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='82'>
+        <rest>
+          <display-step>D</display-step>
+          <display-octave>3</display-octave>
+        </rest>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='13' width='307'>
+      <print new-system='yes'>
+        <system-layout>
+          <system-margins>
+            <left-margin>100</left-margin>
+            <right-margin>87</right-margin>
+          </system-margins>
+          <system-distance>165</system-distance>
+        </system-layout>
+        <staff-layout number='2'>
+          <staff-distance>93</staff-distance>
+        </staff-layout>
+      </print>
+      <attributes>
+        <staff-details print-object='yes'/>
+      </attributes>
+      <note default-x='100'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-44'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='5' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='157'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-44'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='5' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='214'>
+        <pitch>
+          <step>B</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-24'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <slur bezier-x='33' bezier-y='20' default-x='2' default-y='20' number='1' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='258'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-31'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <direction placement='below'>
+        <direction-type>
+          <dynamics default-y='-52' relative-x='3'>
+            <p/>
+          </dynamics>
+        </direction-type>
+        <staff>2</staff>
+        <sound dynamics='56'/>
+      </direction>
+      <note default-x='100'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-42'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='12' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='100'>
+        <chord/>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-42'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='157'>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-42'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='12' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='157'>
+        <chord/>
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-42'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='215'>
+        <rest>
+          <display-step>D</display-step>
+          <display-octave>3</display-octave>
+        </rest>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='14' width='223'>
+      <note default-x='16'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+          <slur bezier-x='-30' bezier-y='33' default-x='5' default-y='6' number='1' type='stop'/>
+        </notations>
+      </note>
+      <note default-x='73'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='130'>
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-34'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+        <notations>
+          <articulations>
+            <staccatissimo default-y='24' placement='above'/>
+          </articulations>
+          <slur bezier-x='127' bezier-y='24' default-x='3' default-y='10' number='1' placement='above' type='start'/>
+        </notations>
+      </note>
+      <note default-x='173'>
+        <pitch>
+          <step>E</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-40'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='16'>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-38'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='17' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='16'>
+        <chord/>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-38'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='73'>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-38'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='17' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='73'>
+        <chord/>
+        <pitch>
+          <step>B</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-38'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='130'>
+        <rest>
+          <display-step>D</display-step>
+          <display-octave>3</display-octave>
+        </rest>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='15' width='277'>
+      <note default-x='15'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>begin</beam>
+      </note>
+      <note default-x='58'>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='100'>
+        <pitch>
+          <step>B</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='144'>
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='186'>
+        <pitch>
+          <step>B</step>
+          <octave>4</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>continue</beam>
+      </note>
+      <note default-x='229'>
+        <pitch>
+          <step>C</step>
+          <alter>1</alter>
+          <octave>5</octave>
+        </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem default-y='-54'>down</stem>
+        <staff>1</staff>
+        <beam number='1'>end</beam>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='16'>
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-67'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='16'>
+        <chord/>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-67'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='100'>
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-67'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='100'>
+        <chord/>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-67'>down</stem>
+        <staff>2</staff>
+      </note>
+      <note default-x='186'>
+        <pitch>
+          <step>A</step>
+          <octave>2</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-67'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <staccato default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='186'>
+        <chord/>
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>2</duration>
+        <voice>5</voice>
+        <type>quarter</type>
+        <stem default-y='-67'>down</stem>
+        <staff>2</staff>
+      </note>
+    </measure>
+    <!--=======================================================-->
+    <measure number='16' width='116'>
+      <note default-x='15'>
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+        </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <dot/>
+        <stem default-y='-44'>down</stem>
+        <staff>1</staff>
+        <notations>
+          <slur bezier-x='-122' bezier-y='17' default-x='11' default-y='5' number='1' type='stop'/>
+        </notations>
+      </note>
+      <backup>
+        <duration>6</duration>
+      </backup>
+      <note default-x='15'>
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+        </pitch>
+        <duration>6</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <dot/>
+        <stem default-y='-53'>down</stem>
+        <staff>2</staff>
+        <notations>
+          <articulations>
+            <tenuto default-y='6' placement='above'/>
+          </articulations>
+        </notations>
+      </note>
+      <note default-x='15'>
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <alter>1</alter>
+          <octave>3</octave>
+        </pitch>
+        <duration>6</duration>
+        <voice>5</voice>
+        <type>half</type>
+        <dot/>
+        <stem default-y='-53'>down</stem>
+        <staff>2</staff>
+      </note>
+      <barline location='right'>
+        <bar-style>light-heavy</bar-style>
+      </barline>
+    </measure>
+  </part>
+</score-partwise>
