@@ -65,3 +65,12 @@ https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=172
 The catalogue links to 53 Qinpu123 reference pages labelled 2019.
 For Xinjiang Dance, the available reference is Tan8's 2026 VIP listing.
 https://www.tan8.com/yuepu-84692.html
+
+Transcribed/
+The MusicXML files record the image source in their identification metadata.
+ccm-1-c3.musicxml was transcribed from the user-provided score image for
+Grade 1, choice piece 3. The image marks Allegro without a metronome number.
+The MusicXML uses 132 quarter notes per minute for playback.
+The other 45 MusicXML files were converted from the 2019 reference images.
+Rhythms, accidentals, fingerings, and hand crossings in those files may
+require review against the reference images.

@@ -181,7 +181,7 @@ struct PracticeView: View {
             .accessibilityLabel("速度、指法与输入设备")
             .accessibilityIdentifier("practiceSettings")
             control(practice.isPlaying ? "pause.fill" : "play.fill", label: practice.isPlaying ? "暂停示范" : "播放示范") {
-                if !practice.isPlaying { showKeyboard = practice.showFingers }
+                if !practice.isPlaying { showKeyboard = true }
                 practice.togglePlayback()
             }
             .disabled(!canPractice)
@@ -315,19 +315,11 @@ private struct PianoKeyboard: View {
     let showFingers: Bool
     let play: (Int) -> Void
 
-    private var whiteKeys: [Int] {
-        let all = (21...108).filter { !Self.isBlack($0) }
-        let low = notes.map(\.pitch).min() ?? 48
-        let high = notes.map(\.pitch).max() ?? 72
-        let anchor = (48...72).contains(low) && high <= 74 ? 48 : low - low % 12
-        let first = min(all.firstIndex { $0 >= anchor } ?? 0, all.count - 15)
-        let last = max(first + 14, all.firstIndex { $0 >= high } ?? all.count - 1)
-        return Array(all[first...last])
-    }
+    private static let whiteKeys = (21...108).filter { !isBlack($0) }
 
     var body: some View {
         GeometryReader { proxy in
-            let keys = whiteKeys
+            let keys = Self.whiteKeys
             let unit = proxy.size.width / CGFloat(keys.count)
             let active = Dictionary(grouping: notes, by: \.pitch)
             ZStack(alignment: .topLeading) {

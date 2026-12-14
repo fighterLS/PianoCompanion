@@ -196,7 +196,9 @@ struct LibraryView: View {
                 ForEach(ExamCatalog.entries.filter { $0.grade == grade && $0.group == group }) { entry in
                     if let piece = entry.piece(imported: store.imported) {
                         row(entry.title, id: entry.id, symbol: "chevron.right",
-                            detail: piece.style == .exam ? "公开版谱面" : nil) { open(piece) }
+                            detail: piece.style == .exam ? ExamEntry.bundledScore(for: entry.id)?.label : nil) {
+                            open(piece)
+                        }
                         .contextMenu {
                             if let reference = entry.referenceScore {
                                 Link(destination: reference.url) { Label(reference.label, systemImage: "arrow.up.right.square") }

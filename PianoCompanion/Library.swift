@@ -56,10 +56,10 @@ extension Piece {
             return try String(decoding: Data(contentsOf: LibraryStore.directory.appendingPathComponent("\(id).musicxml")), as: UTF8.self)
         }
         if style == .exam {
-            guard let url = Bundle.main.url(forResource: id, withExtension: "musicxml", subdirectory: "ExamScores") else {
+            guard let score = ExamEntry.bundledScore(for: id) else {
                 throw ImportError.invalid
             }
-            return try String(contentsOf: url, encoding: .utf8)
+            return try String(contentsOf: score.url, encoding: .utf8)
         }
         return BuiltInScores.xml(for: self)
     }
