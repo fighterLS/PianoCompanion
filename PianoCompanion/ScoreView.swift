@@ -8,6 +8,7 @@ struct ScoreView: UIViewRepresentable {
     let highlights: [String]
     let hand: HandMode
     let fingers: Bool
+    let playing: Bool
     let onLoad: (ScoreData) -> Void
     let onError: () -> Void
     let onNote: (String) -> Void
@@ -102,11 +103,12 @@ struct ScoreView: UIViewRepresentable {
         func updateMark() {
             guard loaded else { return }
             let mode = parent.hand == .both ? 0 : parent.hand == .right ? 1 : 2
-            let key = "\(parent.highlights)|\(mode)|\(parent.fingers)|\(parent.bottomClearance)"
+            let key = "\(parent.highlights)|\(mode)|\(parent.fingers)|\(parent.bottomClearance)|\(parent.playing)"
             guard key != lastMark else { return }
             lastMark = key
-            web?.callAsyncJavaScript("markState(ids, mode, fingers, clearance)", arguments: [
-                "ids": parent.highlights, "mode": mode, "fingers": parent.fingers, "clearance": parent.bottomClearance
+            web?.callAsyncJavaScript("markState(ids, mode, fingers, clearance, playing)", arguments: [
+                "ids": parent.highlights, "mode": mode, "fingers": parent.fingers,
+                "clearance": parent.bottomClearance, "playing": parent.playing
             ], in: nil, in: .page, completionHandler: nil)
         }
     }

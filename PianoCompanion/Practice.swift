@@ -14,10 +14,10 @@ final class Practice: ObservableObject {
         case wrong(Int)
     }
 
-    @Published var mode: HandMode = .right
+    @Published private(set) var mode: HandMode = .both
     @Published var speed = 0.75
     @Published var showFingers = true
-    @Published var input: Input = .microphone
+    @Published private(set) var input: Input = .microphone
     @Published private(set) var moments: [ScoreMoment] = []
     @Published private(set) var measures: [Int] = []
     @Published private(set) var position = 0
@@ -27,6 +27,7 @@ final class Practice: ObservableObject {
     @Published private(set) var midiSources = 0
     @Published private(set) var finished = false
     @Published private(set) var feedback: Feedback?
+    @Published private(set) var microphoneDenied = false
     @Published var error: String?
 
     private var score: ScoreData?
@@ -49,7 +50,6 @@ final class Practice: ObservableObject {
     func configure(_ score: ScoreData) {
         self.score = score
         measures = score.measures
-        if !score.moments.contains(where: { $0.notes.contains(where: { $0.hand == .right }) }) { mode = .left }
         rebuild(at: nil)
     }
 
@@ -57,9 +57,9 @@ final class Practice: ObservableObject {
         guard self.mode != mode else { return }
         let time = current?.time
         stopPlayback()
-        stopListening()
         self.mode = mode
         rebuild(at: time)
+        if moments.isEmpty { stopListening() }
     }
 
     func setSpeed(_ value: Double) {
@@ -122,7 +122,11 @@ final class Practice: ObservableObject {
 
     func toggleListening() {
         if isListening || startingInput { stopListening(); return }
-        guard current != nil else { return }
+        startListening()
+    }
+
+    func startListening(automatically: Bool = false) {
+        guard current != nil, !isListening, !startingInput else { return }
         stopPlayback()
         if finished { reset() }
         clearInput()
@@ -143,8 +147,9 @@ final class Practice: ObservableObject {
                 let granted = await AVAudioApplication.requestRecordPermission()
                 guard let self, generation == token else { return }
                 startingInput = false
+                microphoneDenied = !granted
                 guard granted else {
-                    error = "请在 iPhone 的「设置」中允许琴伴使用麦克风。"
+                    if !automatically { error = "请在系统设置中允许琴伴使用麦克风。" }
                     return
                 }
                 do {
@@ -160,8 +165,10 @@ final class Practice: ObservableObject {
 
     func setInput(_ input: Input) {
         guard self.input != input else { return }
+        let resumeListening = isListening || startingInput
         stopListening()
         self.input = input
+        if resumeListening { startListening() }
     }
 
     func tapKey(_ pitch: Int) {

@@ -7,8 +7,14 @@
 <style>
   body { margin: 0; color: #23342f; background: #fffefa; padding: 10px 0 var(--clearance, 45px); }
   h1 { margin: 6px 20px 4px; text-align: center; font: 600 20px system-ui; overflow-wrap: anywhere; }
-  #score > svg { display: block; width: 100%; max-width: 1250px; height: auto; margin: 0 auto; }
-  .active-note { color: #087c6b; fill: #087c6b; stroke: #087c6b; }
+  #score { position: relative; --cursor: #087c6b; --highlight: #e5f3e9; --outline: #a6cbb8; }
+  #score.playing { --cursor: #264b97; --highlight: #e8efff; --outline: #a5b9e4; }
+  #score > svg { position: relative; z-index: 1; display: block; width: 100%; max-width: 1250px; height: auto; margin: 0 auto; }
+  #current-measure, #playhead { position: absolute; pointer-events: none; }
+  #current-measure { z-index: 0; box-sizing: border-box; background: var(--highlight); border: 1px solid var(--outline); border-radius: 5px; }
+  #playhead { z-index: 2; width: 3px; border-radius: 2px; background: var(--cursor); }
+  #playhead::before { position: absolute; content: ""; width: 9px; height: 6px; top: -2px; left: -3px; background: var(--cursor); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .active-note { color: var(--cursor); fill: var(--cursor); stroke: var(--cursor); }
   .active-note.left { color: #8a532d; fill: #8a532d; stroke: #8a532d; }
   .dimmed { opacity: .35; }
   #score:not(.fingering) .fing { visibility: hidden; }
@@ -17,12 +23,17 @@
 </head>
 <body>
 <h1 id="title"></h1>
-<main id="score" aria-label="五线谱"></main>
+<main id="score" aria-label="五线谱">
+  <div id="current-measure" aria-hidden="true" hidden></div>
+  <div id="playhead" aria-hidden="true" hidden></div>
+</main>
 <script>
   const score = document.getElementById("score");
+  const measureHighlight = document.getElementById("current-measure");
+  const playhead = document.getElementById("playhead");
   const send = (kind, value = null) => window.webkit.messageHandlers.score.postMessage({kind, value});
   const xmlID = element => element.getAttribute("xml:id");
-  let toolkit, noteInfo, measureInfo, active = [], selectedNote = null, previousClearance;
+  let toolkit, noteInfo, measureInfo, active = [], previousMode, previousSystem, previousClearance;
 
   if (window.verovio) {
     verovio.module.onRuntimeInitialized = () => {
@@ -34,7 +45,7 @@
   }
 
   function drawScore() {
-    score.replaceChildren();
+    score.replaceChildren(measureHighlight, playhead);
     const pages = toolkit.getPageCount();
     for (let page = 1; page <= pages; page++) {
       const svg = new DOMParser().parseFromString(toolkit.renderToSVG(page), "image/svg+xml");
@@ -97,33 +108,59 @@
     }
   }
 
-  function markState(ids, mode, showFingers, clearance) {
+  function markState(ids, mode, showFingers, clearance, playing) {
     document.body.style.setProperty("--clearance", `${clearance}px`);
     score.classList.toggle("fingering", showFingers);
-    score.querySelectorAll(".staff").forEach(element => {
-      const notes = [...element.querySelectorAll(".note")];
-      const hand = notes.map(note => noteInfo?.get(note.id)?.hand).find(Boolean);
-      element.classList.toggle("dimmed", hand !== undefined && mode !== 0 && hand !== mode);
-    });
+    score.classList.toggle("playing", playing);
+    if (mode !== previousMode) {
+      score.querySelectorAll(".staff").forEach(element => {
+        const notes = [...element.querySelectorAll(".note")];
+        const hand = notes.map(note => noteInfo.get(note.id)?.hand).find(Boolean);
+        element.classList.toggle("dimmed", hand !== undefined && mode !== 0 && hand !== mode);
+      });
+      previousMode = mode;
+    }
     for (const element of active) element.classList.remove("active-note", "left");
-    active = ids.map(id => document.getElementById(id)).filter(Boolean);
+    active = ids.map(id => document.getElementById(id)).filter(element => element?.classList.contains("note"));
     for (const element of active) {
       element.classList.add("active-note");
       if (noteInfo?.get(element.id)?.hand === 2) element.classList.add("left");
     }
-    const note = active[0];
-    if (note && (note !== selectedNote || clearance !== previousClearance)) {
-      selectedNote = note;
-      const system = note.closest(".system");
-      const bounds = system?.getBoundingClientRect();
-      const noteBounds = note.getBoundingClientRect();
-      if (bounds && (bounds.top < 4 || bounds.bottom > innerHeight - clearance)) {
-        const top = bounds.height > innerHeight - clearance - 12 ? noteBounds.top : bounds.top;
+    const system = placeProgressMarkers();
+    if (system && (system !== previousSystem || clearance !== previousClearance)) {
+      const bounds = system.getBoundingClientRect();
+      const visibleHeight = innerHeight - clearance;
+      if (bounds.top < 4 || bounds.bottom > visibleHeight) {
+        const top = bounds.height > visibleHeight - 12 ? measureHighlight.getBoundingClientRect().top : bounds.top;
         window.scrollTo({top: Math.max(0, scrollY + top - 9), behavior: "smooth"});
       }
     }
+    previousSystem = system;
     previousClearance = clearance;
   }
+
+  function placeProgressMarkers() {
+    const note = active[0];
+    const measure = note?.closest(".measure");
+    measureHighlight.hidden = playhead.hidden = !measure;
+    if (!measure) return null;
+    const container = score.getBoundingClientRect();
+    const bounds = measure.getBoundingClientRect();
+    const head = (note.querySelector(".notehead") || note).getBoundingClientRect();
+    const top = bounds.top - container.top - 4;
+    const height = bounds.height + 8;
+    Object.assign(measureHighlight.style, {
+      left: `${Math.max(0, bounds.left - container.left - 3)}px`, top: `${top}px`,
+      width: `${bounds.width + 6}px`, height: `${height}px`
+    });
+    Object.assign(playhead.style, {
+      left: `${Math.max(1, head.left - container.left - 6)}px`,
+      top: `${top}px`, height: `${height}px`
+    });
+    return measure.closest(".system");
+  }
+
+  window.addEventListener("resize", placeProgressMarkers);
 
   score.addEventListener("click", event => {
     const note = event.target.closest(".note");

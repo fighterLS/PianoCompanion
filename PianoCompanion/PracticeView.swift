@@ -12,6 +12,9 @@ struct PracticeView: View {
     @State private var showMeasures = false
     @State private var showControls = false
     @State private var showKeyboard = false
+    @State private var didStartDefaultListening = false
+    private let footerHeight: CGFloat = 54
+    private let playbackColor = Color(red: 0.15, green: 0.29, blue: 0.59)
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -24,18 +27,21 @@ struct PracticeView: View {
                     if showKeyboard { keyboardSection }
                 }
                 .padding(.horizontal, 14)
-                .padding(.bottom, 36)
+                .padding(.bottom, footerHeight)
                 .background(alignment: .bottom) { Studio.white.shadow(color: Studio.ink.opacity(0.10), radius: 9, y: -2) }
                 .overlay(alignment: .top) { Divider().overlay(Studio.line) }
             }
-            controlsHandle
+            practiceFooter
         }
         .foregroundStyle(Studio.ink)
         .background(Studio.white.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .task { loadXML() }
         .onDisappear { practice.stop() }
-        .onChange(of: scenePhase) { _, phase in if phase == .background { practice.stop() } }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { practice.stop() }
+            if phase == .active { startDefaultListening() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if (notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.began.rawValue {
                 practice.stop()
@@ -53,9 +59,13 @@ struct PracticeView: View {
         ZStack {
             if let xml, !scoreFailed {
                 ScoreView(xml: xml, title: piece.title,
-                          bottomClearance: 45 + (showControls ? 56 : 0) + (showKeyboard ? 111 : 0),
+                          bottomClearance: Int(footerHeight) + 12 + (showControls ? 52 : 0) + (showKeyboard ? 111 : 0),
                           highlights: practice.highlights, hand: practice.mode, fingers: practice.showFingers,
-                          onLoad: practice.configure, onError: { practice.stop(); scoreFailed = true },
+                          playing: practice.isPlaying,
+                          onLoad: { score in
+                              practice.configure(score)
+                              startDefaultListening()
+                          }, onError: { practice.stop(); scoreFailed = true },
                           onNote: practice.seekNote, onMeasure: practice.seekMeasure,
                           onBackgroundTap: { showControls.toggle(); if !showControls { showKeyboard = false } })
                     .id(webID)
@@ -74,26 +84,62 @@ struct PracticeView: View {
         }
     }
 
-    private var controlsHandle: some View {
-        HStack {
+    private var practiceFooter: some View {
+        HStack(spacing: 12) {
             control("chevron.left", label: "返回曲谱库") { dismiss() }
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
                 .accessibilityIdentifier("backToLibrary")
-            Spacer(minLength: 0)
-            if practice.isListening || practice.startingInput || practice.isPlaying || practice.finished {
-                feedback.padding(.horizontal, 10).frame(minHeight: 30)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 6))
-                    .allowsHitTesting(false)
+            if canPractice {
+                measureProgress
+                feedback
+            } else {
+                Spacer()
             }
             control(showControls ? "chevron.down" : "slider.horizontal.3",
                     label: showControls ? "收起练习控制" : "练习控制") {
                 showControls.toggle()
                 if !showControls { showKeyboard = false }
             }
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
+            .background(showControls ? Studio.mint : .clear, in: RoundedRectangle(cornerRadius: 7))
             .accessibilityIdentifier("practiceControls")
         }
         .padding(.horizontal, 8)
+        .frame(height: footerHeight)
+        .background(Studio.white.ignoresSafeArea(edges: .bottom))
+        .overlay(alignment: .top) { Divider().overlay(Studio.line) }
+    }
+
+    private var measureProgress: some View {
+        let total = practice.measures.count
+        let percent = min(100, Int(practice.progress * 100))
+        let tint = practice.isPlaying ? playbackColor : Studio.accent
+        return Button {
+            showMeasures = true
+        } label: {
+            VStack(spacing: 5) {
+                HStack(spacing: 5) {
+                    Label("第 \(practice.measure) / \(total) 小节", systemImage: "chevron.up.chevron.down")
+                        .font(.subheadline.weight(.semibold))
+                    Spacer(minLength: 4)
+                    Text("\(percent)%")
+                        .font(.footnote.weight(.semibold))
+                }
+                .monospacedDigit()
+                .lineLimit(1)
+                ProgressView(value: practice.progress)
+                    .tint(tint)
+                    .scaleEffect(x: 1, y: 1.8)
+                    .padding(.vertical, 2)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(tint)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("第 \(practice.measure) / \(total) 小节，跳转")
+        .accessibilityValue("\(percent)%")
+        .accessibilityIdentifier("measurePicker")
     }
 
     private var keyboardSection: some View {
@@ -134,19 +180,6 @@ struct PracticeView: View {
                 .frame(width: 148)
                 .accessibilityLabel("练习手别")
             Spacer(minLength: 0)
-            Button {
-                showMeasures = true
-            } label: {
-                Text("\(practice.measure) / \(max(practice.measures.count, piece.measureCount))")
-                    .font(.footnote.monospacedDigit())
-                    .frame(minHeight: 44)
-                    .padding(.horizontal, 5)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .disabled(!canPractice)
-            .accessibilityLabel("第 \(practice.measure) 小节，跳转")
-            .accessibilityIdentifier("measurePicker")
             control("arrow.counterclockwise", label: "回到开头", action: practice.reset)
                 .disabled(!canPractice)
             control("chevron.left", label: "上一个音符") { practice.move(-1) }
@@ -204,7 +237,7 @@ struct PracticeView: View {
         } else if practice.startingInput {
             content = ("mic", "等待麦克风权限", Studio.muted)
         } else if practice.isPlaying {
-            content = ("waveform", "正在示范", Studio.accent)
+            content = ("play.fill", "示范播放中", playbackColor)
         } else if practice.isListening {
             switch practice.feedback {
             case .wrong(let pitch): content = ("exclamationmark.circle", "听到 \(pitchName(pitch))，再试一次", .red.opacity(0.84))
@@ -214,21 +247,22 @@ struct PracticeView: View {
                 if practice.input == .midi && practice.midiSources == 0 {
                     content = ("pianokeys", "等待 MIDI 键盘连接", Studio.muted)
                 } else if practice.input == .microphone {
-                    content = ("mic.fill", "正在逐音识别", Studio.accent)
+                    content = ("mic.fill", "逐音识别中", Studio.accent)
                 } else {
                     content = ("pianokeys", "正在接收 MIDI", Studio.accent)
                 }
             }
-        } else if practice.input == .microphone {
-            content = ("mic", "麦克风逐音核对", Studio.muted)
+        } else if practice.input == .microphone && practice.microphoneDenied {
+            content = ("mic.slash", "麦克风未授权", Studio.muted)
         } else {
-            content = ("pianokeys", "MIDI 多音核对", Studio.muted)
+            content = ("pause.circle", "听音已停止", Studio.muted)
         }
         return Label(content.1, systemImage: content.0)
-            .font(.caption)
+            .font(.footnote.weight(.semibold))
             .foregroundStyle(content.2)
             .lineLimit(1)
             .minimumScaleFactor(0.8)
+            .frame(width: 156, alignment: .trailing)
             .accessibilityIdentifier("feedback")
     }
 
@@ -287,6 +321,12 @@ struct PracticeView: View {
 
     private func speedLabel(_ speed: Double) -> String {
         "\(speed.formatted(.number.precision(.fractionLength(0...2))))×"
+    }
+
+    private func startDefaultListening() {
+        guard !didStartDefaultListening, scenePhase == .active, canPractice else { return }
+        didStartDefaultListening = true
+        practice.startListening(automatically: true)
     }
 
     private func loadXML() {
