@@ -1,125 +1,20 @@
-import Accelerate
 import AVFoundation
 import CoreMIDI
-
-final class PitchDetector {
-    private let window = 4096
-    private let hop = 768
-    private let stride: Int
-    private let rate: Double
-    private var samples = [Float](repeating: 0, count: 4096)
-    private var difference = [Float](repeating: 0, count: 1025)
-    private var index = 0
-    private var count = 0
-    private var advance = 0
-    private var sum: Float = 0
-    private var batch = 0
-    private var previous: Int?
-    private var stable = 0
-    private var reported: Int?
-    private var quiet = 0
-    private var previousLevel: Float = 0
-    private var localPower: Float = 0
-    var onPitch: ((Int) -> Void)?
-
-    init(sampleRate: Double) {
-        stride = max(1, Int((sampleRate / 24_000).rounded()))
-        rate = sampleRate / Double(stride)
-    }
-
-    func consume(_ buffer: UnsafeBufferPointer<Float>) {
-        for sample in buffer {
-            sum += sample
-            batch += 1
-            guard batch == stride else { continue }
-            let filtered = sum / Float(stride)
-            samples[index] = filtered
-            localPower += filtered * filtered
-            sum = 0
-            batch = 0
-            index = (index + 1) % window
-            count = min(count + 1, window)
-            advance += 1
-            if advance == hop {
-                let level = sqrt(localPower / Float(hop))
-                localPower = 0
-                advance = 0
-                if count == window { inspect(level: level) }
-            }
-        }
-    }
-
-    private func inspect(level: Float) {
-        if level < 0.0035 {
-            quiet += 1
-            if quiet >= 2 {
-                reported = nil
-                previous = nil
-                stable = 0
-            }
-            previousLevel = level
-            return
-        }
-        if level > max(previousLevel * 1.9, 0.009), previousLevel > 0 {
-            reported = nil
-            stable = 0
-        }
-        quiet = 0
-        previousLevel = level
-        let ordered = Array(samples[index...] + samples[..<index])
-        guard let pitch = estimate(ordered) else { return }
-        stable = previous == pitch ? stable + 1 : 1
-        previous = pitch
-        if stable >= 2, reported != pitch {
-            reported = pitch
-            onPitch?(pitch)
-        }
-    }
-
-    private func estimate(_ input: [Float]) -> Int? {
-        let minLag = max(2, Int(rate / 4550))
-        let maxLag = min(1024, Int(rate / 26))
-        guard maxLag > minLag else { return nil }
-        let comparison = window - maxLag
-        var running: Float = 0
-        input.withUnsafeBufferPointer { input in
-            let start = input.baseAddress!
-            for lag in 1...maxLag {
-                var distance: Float = 0
-                vDSP_distancesq(start, 1, start + lag, 1, &distance, vDSP_Length(comparison))
-                running += distance
-                difference[lag] = running > 0 ? distance * Float(lag) / running : 1
-            }
-        }
-        var lag = minLag
-        while lag < maxLag - 1, difference[lag] >= 0.16 { lag += 1 }
-        guard difference[lag] < 0.16 else { return nil }
-        while lag < maxLag - 1, difference[lag + 1] < difference[lag] { lag += 1 }
-        let left = difference[lag - 1], center = difference[lag], right = difference[lag + 1]
-        let curvature = 2 * (2 * center - left - right)
-        let shift = abs(curvature) > 0.00001 ? (right - left) / curvature : 0
-        let frequency = rate / (Double(lag) + Double(shift))
-        let exactNote = 69 + 12 * log2(frequency / 440)
-        let rounded = exactNote.rounded()
-        guard abs(rounded - exactNote) < 0.46, (21...108).contains(rounded) else { return nil }
-        return Int(rounded)
-    }
-}
 
 @MainActor
 final class MicrophoneInput {
     private let engine = AVAudioEngine()
     private var running = false
 
-    func start(onPitch: @escaping (Int) -> Void) throws {
+    func start(onNotes: @escaping (Set<Int>) -> Void) throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .measurement)
         try session.setActive(true)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.noInput }
-        let detector = PitchDetector(sampleRate: format.sampleRate)
-        detector.onPitch = { pitch in DispatchQueue.main.async { onPitch(pitch) } }
+        guard format.sampleRate > 0, format.channelCount > 0,
+              let detector = PitchDetector(sampleRate: format.sampleRate) else { throw AudioError.noInput }
+        detector.onNotes = { pitches in DispatchQueue.main.async { onNotes(pitches) } }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             guard let channel = buffer.floatChannelData?.pointee else { return }
             detector.consume(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))

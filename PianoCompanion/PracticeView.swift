@@ -253,7 +253,7 @@ struct PracticeView: View {
                 if practice.input == .midi && practice.midiSources == 0 {
                     content = ("pianokeys", "等待 MIDI 键盘连接", Studio.muted)
                 } else if practice.input == .microphone {
-                    content = ("mic.fill", "逐音识别中", Studio.accent)
+                    content = ("mic.fill", "正在听琴声", Studio.accent)
                 } else {
                     content = ("pianokeys", "正在接收 MIDI", Studio.accent)
                 }

@@ -136,7 +136,7 @@ final class Practice: ObservableObject {
         if input == .midi {
             isListening = true
             do {
-                try midi.start(onPitch: { [weak self] pitch in self?.accept(pitch, token: token) },
+                try midi.start(onPitch: { [weak self] pitch in self?.accept([pitch], token: token) },
                                onSources: { [weak self] count in self?.midiSources = count })
             } catch {
                 stopListening()
@@ -154,7 +154,7 @@ final class Practice: ObservableObject {
                     return
                 }
                 do {
-                    try microphone.start { [weak self] pitch in self?.accept(pitch, token: token) }
+                    try microphone.start { [weak self] pitches in self?.accept(pitches, token: token) }
                     isListening = true
                 } catch {
                     microphone.stop()
@@ -187,21 +187,26 @@ final class Practice: ObservableObject {
         stopListening()
     }
 
-    private func accept(_ pitch: Int, token: UUID) {
+    private func accept(_ pitches: Set<Int>, token: UUID) {
         guard generation == token, isListening, let current else { return }
         let expected = Set(current.notes.map(\.pitch))
         let now = ProcessInfo.processInfo.systemUptime
-        if input == .midi, let chordStart, now - chordStart > 0.35 {
+        if let chordStart, now - chordStart > 0.35 {
             matchedPitches.removeAll()
             self.chordStart = nil
         }
-        guard expected.contains(pitch) else {
-            if input == .midi { matchedPitches.removeAll(); chordStart = nil }
-            feedback = .wrong(pitch)
+        let matching = pitches.intersection(expected)
+        // A microphone batch can include residual overtones along with real keys.
+        if matching.isEmpty || input == .midi && matching != pitches {
+            if input == .midi {
+                matchedPitches.removeAll()
+                chordStart = nil
+            }
+            if let pitch = pitches.subtracting(expected).min() { feedback = .wrong(pitch) }
             return
         }
         if chordStart == nil { chordStart = now }
-        matchedPitches.insert(pitch)
+        matchedPitches.formUnion(matching)
         guard matchedPitches == expected else {
             feedback = .partial(matchedPitches.count, expected.count)
             return
