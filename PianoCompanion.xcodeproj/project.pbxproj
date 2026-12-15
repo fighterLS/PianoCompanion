@@ -151,6 +151,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4JVJCDUSDN;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PhotoImport-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "琴伴";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "琴伴用麦克风在本机识别琴声，提供音符练习反馈。";
@@ -172,6 +173,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 4JVJCDUSDN;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "PhotoImport-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = "琴伴";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "琴伴用麦克风在本机识别琴声，提供音符练习反馈。";

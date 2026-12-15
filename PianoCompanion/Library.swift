@@ -32,12 +32,13 @@ struct Piece: Codable, Hashable, Identifiable {
     }
 
     let id: String
-    let title: String
+    var title: String
     let credit: String
     let level: String
     let style: Style
     let bpm: Int?
     let measureCount: Int
+    var folder: String? = nil
 
     var isImported: Bool { style == .imported }
     var isExam: Bool { id.hasPrefix("ccm-") }
@@ -100,6 +101,26 @@ enum ImportError: LocalizedError {
     }
 }
 
+struct ScoreImportDraft: Sendable {
+    let data: Data
+    let title: String
+    let composer: String?
+    let bpm: Int?
+    let measures: Int
+
+    init(data: Data, suggestedTitle: String, preferSuggestedTitle: Bool = false) throws {
+        guard data.count <= 5_000_000 else { throw ImportError.size }
+        guard String(data: data, encoding: .utf8) != nil else { throw ImportError.format }
+        let reader = ScoreMetadata()
+        try reader.read(data)
+        self.data = data
+        title = preferSuggestedTitle ? suggestedTitle : reader.title ?? suggestedTitle
+        composer = reader.composer
+        bpm = reader.bpm
+        measures = reader.measures
+    }
+}
+
 @MainActor
 final class LibraryStore: ObservableObject {
     @Published private(set) var imported: [Piece] = []
@@ -127,32 +148,28 @@ final class LibraryStore: ObservableObject {
     }
 
     func add(_ url: URL, for entry: ExamEntry? = nil) async throws -> Piece {
-        let (piece, data) = try await Task.detached(priority: .userInitiated) {
+        let draft = try await Task.detached(priority: .userInitiated) {
             let access = url.startAccessingSecurityScopedResource()
             defer { if access { url.stopAccessingSecurityScopedResource() } }
             guard ["musicxml", "xml"].contains(url.pathExtension.lowercased()) else { throw ImportError.format }
             let values = try url.resourceValues(forKeys: [.fileSizeKey])
             guard (values.fileSize ?? 0) <= 5_000_000 else { throw ImportError.size }
-            let data = try Data(contentsOf: url)
-            let reader = ScoreMetadata()
-            guard data.count <= 5_000_000 else { throw ImportError.size }
-            guard let xml = String(data: data, encoding: .utf8) else { throw ImportError.format }
-            try reader.read(Data(xml.utf8))
-            let piece = Piece(id: entry?.id ?? UUID().uuidString,
-                              title: entry?.title ?? reader.title ?? url.deletingPathExtension().lastPathComponent,
-                              credit: entry?.credit ?? reader.composer ?? "本地曲谱", level: entry.map { "\($0.grade) 级" } ?? "导入", style: .imported,
-                              bpm: reader.bpm, measureCount: reader.measures)
-            return (piece, data)
+            return try ScoreImportDraft(data: Data(contentsOf: url), suggestedTitle: url.deletingPathExtension().lastPathComponent)
         }.value
+        return try await save(draft, for: entry)
+    }
+
+    func save(_ draft: ScoreImportDraft, title: String? = nil, folder: String? = nil, for entry: ExamEntry? = nil) async throws -> Piece {
         await load()
+        let piece = Piece(id: entry?.id ?? UUID().uuidString, title: entry?.title ?? Self.label(title) ?? draft.title,
+                          credit: entry?.credit ?? draft.composer ?? "本地曲谱", level: entry.map { "\($0.grade) 级" } ?? "导入",
+                          style: .imported, bpm: draft.bpm, measureCount: draft.measures, folder: Self.label(folder))
         let file = Self.directory.appendingPathComponent("\(piece.id).musicxml")
         try FileManager.default.createDirectory(at: Self.directory, withIntermediateDirectories: true)
         let previous = try? Data(contentsOf: file)
-        try data.write(to: file, options: .atomic)
+        try draft.data.write(to: file, options: .atomic)
         do {
-            let updated = [piece] + imported.filter { $0.id != piece.id }
-            try JSONEncoder().encode(updated).write(to: index, options: .atomic)
-            imported = updated
+            try writeIndex([piece] + imported.filter { $0.id != piece.id })
         } catch {
             if let previous { try? previous.write(to: file, options: .atomic) }
             else { try? FileManager.default.removeItem(at: file) }
@@ -161,12 +178,28 @@ final class LibraryStore: ObservableObject {
         return piece
     }
 
+    func edit(_ piece: Piece, title: String, folder: String) throws {
+        guard let offset = imported.firstIndex(where: { $0.id == piece.id }) else { return }
+        var updated = imported
+        updated[offset].title = Self.label(title) ?? piece.title
+        updated[offset].folder = Self.label(folder)
+        try writeIndex(updated)
+    }
+
     func remove(_ piece: Piece) throws {
-        let updated = imported.filter { $0.id != piece.id }
-        try JSONEncoder().encode(updated).write(to: index, options: .atomic)
-        imported = updated
+        try writeIndex(imported.filter { $0.id != piece.id })
         try? FileManager.default.removeItem(at: Self.directory.appendingPathComponent("\(piece.id).musicxml"))
         if recentPiece == piece.id { recentPiece = "" }
+    }
+
+    private func writeIndex(_ updated: [Piece]) throws {
+        try JSONEncoder().encode(updated).write(to: index, options: .atomic)
+        imported = updated
+    }
+
+    private static func label(_ value: String?) -> String? {
+        guard let text = value?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return String(text.prefix(160))
     }
 }
 

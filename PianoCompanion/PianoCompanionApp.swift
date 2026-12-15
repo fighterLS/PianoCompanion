@@ -47,7 +47,14 @@ struct LibraryView: View {
     @State private var showImporter = false
     @State private var importEntry: ExamEntry?
     @State private var importing = false
+    @State private var showPhotoImport = false
+    @State private var recognitionCode = ""
+    @State private var editingPiece: Piece?
     @State private var alert: String?
+
+    private var folders: [String] {
+        Set(store.imported.compactMap(\.folder)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
 
     private var recent: Piece? {
         let id = store.recentPiece
@@ -70,7 +77,7 @@ struct LibraryView: View {
                             case .exam: examRows
                             case .builtIn: pieceRows(Piece.builtIn)
                             case .imported:
-                                if store.isLoaded { pieceRows(store.imported) }
+                                if store.isLoaded { importedRows }
                                 else { ProgressView() }
                             }
                         }
@@ -91,6 +98,17 @@ struct LibraryView: View {
             }
         }
         .task { await store.load() }
+        .sheet(isPresented: $showPhotoImport) {
+            PhotoScoreImportView(connectionCode: $recognitionCode, folders: folders) { draft, title, folder in
+                _ = try await store.save(draft, title: title, folder: folder)
+                category = .imported
+            }
+        }
+        .sheet(item: $editingPiece) { piece in
+            EditScoreDetailsView(piece: piece, folders: folders) { title, folder in
+                try store.edit(piece, title: title, folder: folder)
+            }
+        }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.xml, .init(filenameExtension: "musicxml") ?? .xml]) { result in
             let entry = importEntry
             importEntry = nil
@@ -165,7 +183,10 @@ struct LibraryView: View {
                     }
                 }
                 Spacer(minLength: 4)
-                Button { chooseFile(for: nil) } label: {
+                Menu {
+                    Button("从图片录入", systemImage: "camera") { showPhotoImport = true }
+                    Button("导入 MusicXML", systemImage: "square.and.arrow.down") { chooseFile(for: nil) }
+                } label: {
                     if importing {
                         ProgressView().frame(width: 44, height: 44)
                     } else {
@@ -232,15 +253,36 @@ struct LibraryView: View {
         }
     }
 
+    @ViewBuilder
+    private var importedRows: some View {
+        if store.imported.isEmpty {
+            ContentUnavailableView("还没有导入的曲谱", systemImage: "music.note.list")
+        } else {
+            ForEach(folders, id: \.self) { folder in
+                importedSection(folder, pieces: store.imported.filter { $0.folder == folder })
+            }
+            let loose = store.imported.filter { $0.folder == nil }
+            if !loose.isEmpty { importedSection("未分类", pieces: loose) }
+        }
+    }
+
+    private func importedSection(_ folder: String, pieces: [Piece]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(folder, systemImage: "folder")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Studio.muted)
+                .accessibilityAddTraits(.isHeader)
+            pieceRows(pieces)
+        }
+    }
+
     private func pieceRows(_ pieces: [Piece]) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            if pieces.isEmpty {
-                ContentUnavailableView("还没有导入的曲谱", systemImage: "music.note.list")
-            }
             ForEach(pieces) { piece in
                 row(piece.title, id: piece.id, symbol: "chevron.right", detail: piece.credit) { open(piece) }
                     .contextMenu {
                         if piece.isImported {
+                            Button("编辑曲名和目录", systemImage: "pencil") { editingPiece = piece }
                             Button("删除本地曲谱", systemImage: "trash", role: .destructive) {
                                 do { try store.remove(piece) } catch { alert = error.localizedDescription }
                             }

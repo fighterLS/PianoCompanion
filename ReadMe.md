@@ -23,8 +23,26 @@
 
 长按考级曲目，可为该曲目导入自己的谱面。已经匹配到曲目的本地谱面会优先使用。
 
-## 图片转 MusicXML
-Audiveris下载地址：https://github.com/Audiveris/audiveris/releaseshttps://github.com/Audiveris/audiveris/releases
+## 在 App 中拍照识谱
+
+在 Mac 上安装 [Audiveris](https://github.com/Audiveris/audiveris/releases)，然后从项目根目录启动识谱服务。
+
+```bash
+# 本机模拟器
+python3 Scripts/score-recognition-server.py
+
+# 同一 Wi-Fi 下的 iPhone 或 iPad
+python3 Scripts/score-recognition-server.py --lan
+```
+
+1. 在琴伴曲库右上角选择「从图片录入」，从相册选图或用真机扫描谱页。同一首曲子最多 6 页，可调整页序。
+2. 输入终端显示的服务地址和连接码，点「发送识谱」。图片会发送给运行服务的 Mac，服务在转换请求结束后清理临时文件。
+3. 在预览页确认曲谱、曲名和目录，再点「保存」。曲名优先使用谱中的标题，也可改为自定义名称。默认目录为「图片转谱」。保存后可在「我的导入」里找到曲谱，长按可再次编辑曲名和目录。
+
+手机端的图片转谱当前依赖运行 Audiveris 的 Mac。真机需要允许相机和局域网访问。局域网模式应在可信网络上运行。
+
+## 在终端转换曲谱
+
 在 Mac 上安装 Audiveris 后，从项目根目录运行转换脚本。支持 PNG、JPEG、HEIC 和 TIFF。多页图片要按同一首曲子的阅读顺序传入。
 
 ```bash
@@ -48,7 +66,7 @@ swift Scripts/image-to-musicxml.swift "第1页.png" "第2页.png" \
 | `PianoCompanion/` | SwiftUI 界面、曲库、练习状态、音频与 MIDI 输入 |
 | `PianoCompanion/ExamScores/` | 考级曲库的 MusicXML 资源 |
 | `PianoCompanion/ScoreWeb/` | 在 WKWebView 内使用 Verovio 排版和标记谱面 |
-| `Scripts/` | macOS 图片转谱脚本 |
+| `Scripts/` | macOS 图片转谱脚本和局域网识谱服务 |
 | `Tests/` | 音高检测的合成音频测试 |
 
 ## 音高检测测试
