@@ -1,0 +1,13 @@
+Offline recognition uses the native Partsong reader by Betwixt Limited
+and its homr-rs dependency (both AGPL-3.0-only).
+
+Partsong source (reader and layout):
+https://github.com/pzfreo/partsong/tree/5986de83d988749229484335673355dd0fee265d
+homr-rs source:
+https://github.com/pzfreo/homr-rs/tree/8d7acf767f03031b452c8f63a42cbff594fd29aa
+homr model family and original project:
+https://github.com/liebharc/homr
+
+See COPYING.AGPL for the upstream license and OfflineRecognition/ for
+the integration source. Scripts/prepare-offline-recognition.sh builds the
+library and verifies the model files used for local development.

@@ -1,2 +1,5 @@
 /.DS_Store
+/OfflineRecognition/Build/
+/OfflineRecognition/target/
+/PianoCompanion/OfflineModels/*.onnx
 /PianoCompanion.xcodeproj/project.xcworkspace/xcuserdata/zyb.xcuserdatad/UserInterfaceState.xcuserstate

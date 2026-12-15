@@ -48,7 +48,6 @@ struct LibraryView: View {
     @State private var importEntry: ExamEntry?
     @State private var importing = false
     @State private var showPhotoImport = false
-    @State private var recognitionCode = ""
     @State private var editingPiece: Piece?
     @State private var alert: String?
 
@@ -99,7 +98,7 @@ struct LibraryView: View {
         }
         .task { await store.load() }
         .sheet(isPresented: $showPhotoImport) {
-            PhotoScoreImportView(connectionCode: $recognitionCode, folders: folders) { draft, title, folder in
+            PhotoScoreImportView(folders: folders) { draft, title, folder in
                 _ = try await store.save(draft, title: title, folder: folder)
                 category = .imported
             }

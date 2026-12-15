@@ -5,8 +5,6 @@ import VisionKit
 
 struct PhotoScoreImportView: View {
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("scoreRecognitionAddress") private var address = PhotoScoreRecognizer.defaultAddress
-    @Binding var connectionCode: String
     let folders: [String]
     let save: (ScoreImportDraft, String, String) async throws -> Void
 
@@ -23,6 +21,7 @@ struct PhotoScoreImportView: View {
     @State private var error: String?
 
     var body: some View {
+        let offlineAvailable = OfflineScoreRecognizer.isAvailable
         NavigationStack {
             HStack(spacing: 0) {
                 Group {
@@ -34,32 +33,31 @@ struct PhotoScoreImportView: View {
                                       error = PhotoScoreError.recognition.localizedDescription
                                   }, onNote: { _ in }, onMeasure: { _ in }, onBackgroundTap: {})
                             .overlay { if !previewReady && error == nil { ProgressView() } }
-                    } else {
+                    } else if offlineAvailable {
                         pageList
+                    } else {
+                        ContentUnavailableView {
+                            Label("离线识谱不可用", systemImage: "music.note.list")
+                        } description: {
+                            Text(PhotoScoreError.offlineUnavailable.localizedDescription)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 12) {
-                        if let draft {
+                if let draft {
+                    Divider()
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 12) {
                             ScoreDetailsFields(title: $title, folder: $folder, folders: folders,
                                                suggestedTitle: draft.title, suggestedFolder: PhotoScoreRecognizer.defaultFolder)
-                        } else {
-                            connectionFields
+                            if let error { errorLabel(error) }
                         }
-                        if let error {
-                            Label(error, systemImage: "exclamationmark.circle")
-                                .font(.footnote)
-                                .foregroundStyle(.red)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .padding(16)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(width: 268)
+                    .background(Studio.paper)
                 }
-                .frame(width: 268)
-                .background(Studio.paper)
             }
             .background(Studio.white)
             .navigationTitle(draft == nil ? "从图片录入" : "确认曲谱")
@@ -78,12 +76,13 @@ struct PhotoScoreImportView: View {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if draft == nil {
-                        Button("发送识谱", action: recognize).disabled(pages.isEmpty || loading || job != nil)
-                            .accessibilityIdentifier("recognizeScore")
-                    } else {
+                    if draft != nil {
                         Button("保存") { saveDraft() }.disabled(!previewReady || saving)
                             .accessibilityIdentifier("saveRecognizedScore")
+                    } else if offlineAvailable {
+                        Button("识谱", action: recognize)
+                            .disabled(pages.isEmpty || loading || job != nil)
+                            .accessibilityIdentifier("recognizeScore")
                     }
                 }
             }
@@ -125,6 +124,12 @@ struct PhotoScoreImportView: View {
             .buttonStyle(.bordered)
             .padding(12)
             Divider()
+            if let error {
+                errorLabel(error)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+            }
+
             if loading || job != nil {
                 ProgressView(job == nil ? "正在读取照片" : "正在识谱")
                     .frame(maxHeight: .infinity)
@@ -167,25 +172,11 @@ struct PhotoScoreImportView: View {
         .accessibilityLabel(label)
     }
 
-    private var connectionFields: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Mac 识谱服务", systemImage: "desktopcomputer")
-                .font(.subheadline.weight(.semibold))
-            TextField("服务地址", text: $address, prompt: Text("http://Mac名称.local:8765"))
-                .keyboardType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("scoreServiceAddress")
-            SecureField("连接码", text: $connectionCode)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityIdentifier("scoreServiceCode")
-            Text("谱图会发送到此地址识别。")
-                .font(.caption)
-                .foregroundStyle(Studio.muted)
-        }
-        .textFieldStyle(.roundedBorder)
-        .disabled(job != nil)
+    private func errorLabel(_ message: String) -> some View {
+        Label(message, systemImage: "exclamationmark.circle")
+            .font(.footnote)
+            .foregroundStyle(.red)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @MainActor
@@ -233,13 +224,11 @@ struct PhotoScoreImportView: View {
 
     private func recognize() {
         let data = pages
-        let service = address
-        let code = connectionCode
         error = nil
         job = Task {
             defer { job = nil }
             do {
-                let result = try await PhotoScoreRecognizer.recognize(pages: data, address: service, code: code)
+                let result = try await OfflineScoreRecognizer.recognize(pages: data)
                 try Task.checkCancellation()
                 title = result.title
                 folder = PhotoScoreRecognizer.defaultFolder
