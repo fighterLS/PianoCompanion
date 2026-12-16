@@ -1,12 +1,18 @@
 import AVFoundation
 import CoreMIDI
+import os
 
 @MainActor
 final class MicrophoneInput {
-    private let engine = AVAudioEngine()
-    private var running = false
+    private struct Target {
+        var pitches: Set<Int>
+        var revision = 0
+    }
 
-    func start(onNotes: @escaping (Set<Int>) -> Void) throws {
+    private let engine = AVAudioEngine()
+    private var target: OSAllocatedUnfairLock<Target>?
+
+    func start(expected: Set<Int>, onReady: @escaping () -> Void, onNotes: @escaping (Set<Int>) -> Void) throws {
         let session = AVAudioSession.sharedInstance()
         try session.setCategory(.record, mode: .measurement)
         try session.setActive(true)
@@ -14,12 +20,23 @@ final class MicrophoneInput {
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0,
               let detector = PitchDetector(sampleRate: format.sampleRate) else { throw AudioError.noInput }
-        detector.onNotes = { pitches in DispatchQueue.main.async { onNotes(pitches) } }
+        // Snapshot the score once per buffer; FFT and history stay on the tap thread.
+        let target = OSAllocatedUnfairLock(initialState: Target(pitches: expected))
+        self.target = target
+        detector.onReady = { DispatchQueue.main.async { onReady() } }
+        detector.onNotes = { [weak detector] pitches in
+            let revision = detector?.revision
+            DispatchQueue.main.async {
+                guard target.withLock({ $0.revision }) == revision else { return }
+                onNotes(pitches)
+            }
+        }
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
             guard let channel = buffer.floatChannelData?.pointee else { return }
+            let snapshot = target.withLock { $0 }
+            detector.setTarget(snapshot.pitches, revision: snapshot.revision)
             detector.consume(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
         }
-        running = true
         do {
             try engine.start()
         } catch {
@@ -28,12 +45,19 @@ final class MicrophoneInput {
         }
     }
 
+    func setTarget(_ pitches: Set<Int>, reset: Bool = false) {
+        target?.withLock {
+            $0.pitches = pitches
+            if reset { $0.revision += 1 }
+        }
+    }
+
     func stop() {
-        if running {
+        if target != nil {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
             engine.reset()
-            running = false
+            target = nil
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

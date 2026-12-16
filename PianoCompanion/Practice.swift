@@ -40,6 +40,7 @@ final class Practice: ObservableObject {
     private lazy var midi = MIDIInput()
 
     var current: ScoreMoment? { moments.indices.contains(position) ? moments[position] : nil }
+    private var targetPitches: Set<Int> { Set(current?.notes.map(\.pitch) ?? []) }
     var measure: Int { current?.measure ?? 1 }
     var progress: Double {
         guard !moments.isEmpty else { return 0 }
@@ -147,16 +148,20 @@ final class Practice: ObservableObject {
             Task { [weak self] in
                 let granted = await AVAudioApplication.requestRecordPermission()
                 guard let self, generation == token else { return }
-                startingInput = false
                 microphoneDenied = !granted
                 guard granted else {
+                    startingInput = false
                     if !automatically { error = "请在系统设置中允许琴伴使用麦克风。" }
                     return
                 }
                 do {
-                    try microphone.start { [weak self] pitches in self?.accept(pitches, token: token) }
+                    try microphone.start(expected: targetPitches, onReady: { [weak self] in
+                        guard let self, generation == token else { return }
+                        startingInput = false
+                    }, onNotes: { [weak self] pitches in self?.accept(pitches, token: token) })
                     isListening = true
                 } catch {
+                    startingInput = false
                     microphone.stop()
                     self.error = "无法启动麦克风，请检查输入设备后再试。"
                 }
@@ -188,8 +193,8 @@ final class Practice: ObservableObject {
     }
 
     private func accept(_ pitches: Set<Int>, token: UUID) {
-        guard generation == token, isListening, let current else { return }
-        let expected = Set(current.notes.map(\.pitch))
+        guard generation == token, isListening, current != nil else { return }
+        let expected = targetPitches
         let now = ProcessInfo.processInfo.systemUptime
         if let chordStart, now - chordStart > 0.35 {
             matchedPitches.removeAll()
@@ -218,6 +223,7 @@ final class Practice: ObservableObject {
             finished = true
         } else {
             position += 1
+            if input == .microphone { microphone.setTarget(targetPitches) }
         }
         feedback = .correct
     }
@@ -251,6 +257,7 @@ final class Practice: ObservableObject {
         matchedPitches.removeAll()
         chordStart = nil
         feedback = nil
+        if isListening, input == .microphone { microphone.setTarget(targetPitches, reset: true) }
     }
 
     private func rebuild(at time: Double?) {

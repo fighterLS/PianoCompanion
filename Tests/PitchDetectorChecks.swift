@@ -10,6 +10,7 @@ struct PitchDetectorChecks {
         let start: Double
         var duration: Double = 0.36
         var volume: Double = 0.09
+        var second: Double = 0.36
 
         func sample(at time: Double) -> Double {
             let age = time - start
@@ -17,7 +18,7 @@ struct PitchDetectorChecks {
             let frequency = 440 * pow(2, Double(pitch - 69) / 12)
             let envelope = min(1, age / 0.008, (duration - age) / 0.03) * exp(-2 * age)
             let phase = 2 * Double.pi * frequency * age
-            return volume * envelope * (sin(phase) + 0.36 * sin(2 * phase) + 0.16 * sin(3 * phase))
+            return volume * envelope * (sin(phase) + second * sin(2 * phase) + 0.16 * sin(3 * phase))
         }
     }
 
@@ -32,20 +33,73 @@ struct PitchDetectorChecks {
             expect([Note(pitch: 60, start: 0.1, duration: 0.2),
                     Note(pitch: 60, start: 0.55)], rate: rate, [60, 60])
             expect([], rate: rate, [])
+
+            // Opening of the Gigue: short bass notes with a strong second partial.
+            expect([Note(pitch: 43, start: 0, duration: 0.18),
+                    Note(pitch: 45, start: 0.24, duration: 0.14, volume: 0.06, second: 1.5),
+                    Note(pitch: 47, start: 0.48, duration: 0.10)],
+                   rate: rate, [43, 45, 47], targets: [[43], [45], [47]], notBefore: [45: 0.24, 47: 0.48])
+            for start in [0.0, 0.10, 0.51] {
+                expect([Note(pitch: 45, start: start, duration: 0.10, second: 1.5)],
+                       rate: rate, [45], targets: [[45], [57]])
+            }
+            expect([Note(pitch: 45, start: 0, volume: 0.008, second: 12)],
+                   rate: rate, [45], targets: [[45]])
+            expect([Note(pitch: 57, start: 0)], rate: rate, [57], targets: [[45]])
+            expect([Note(pitch: 45, start: 0, second: 1.5)], rate: rate, [45], targets: [[57]])
+            expect([Note(pitch: 46, start: 0)], rate: rate, [46], targets: [[45]])
+            expect([Note(pitch: 45, start: 0, duration: 0.8, second: 1.5)],
+                   rate: rate, [45], targets: [[45], [57]])
+            expect([45, 57].map { Note(pitch: $0, start: 0) },
+                   rate: rate, [45, 57], targets: [[45, 57]], maximumSpread: 0.35)
+            expect(chord, rate: rate, [48, 55, 64, 67], targets: [[48, 55, 64, 67]], maximumSpread: 0.35)
+            expect([], rate: rate, [], targets: [[45]])
+            // A faint tone masked by a sustained note must not lock out the real strike.
+            expect([Note(pitch: 64, start: 0, duration: 0.9),
+                    Note(pitch: 45, start: 0, duration: 0.9, volume: 0.005),
+                    Note(pitch: 45, start: 0.5, duration: 0.15)],
+                   rate: rate, [45, 64], targets: [[45]], notBefore: [45: 0.5])
+            checkSeek(rate: rate)
         }
         print("Pitch detector checks passed")
     }
 
-    private static func expect(_ notes: [Note], rate: Double, _ expected: [Int], maximumSpread: Double? = nil) {
+    private static func checkSeek(rate: Double) {
+        let detector = PitchDetector(sampleRate: rate)!
+        var heard: [Int] = []
+        detector.onNotes = { heard.append(contentsOf: $0) }
+        let note = Note(pitch: 45, start: 0, duration: 0.6)
+        let samples = (0..<Int(rate * 0.6)).map { Float(note.sample(at: Double($0) / rate)) }
+        let split = Int(rate * 0.24)
+        detector.setTarget([45])
+        samples[..<split].withUnsafeBufferPointer(detector.consume)
+        precondition(heard == [45])
+        detector.setTarget([45], revision: 1)
+        samples[split...].withUnsafeBufferPointer(detector.consume)
+        precondition(heard == [45, 45], "Seeking must clear the previous attack")
+    }
+
+    private static func expect(_ notes: [Note], rate: Double, _ expected: [Int],
+                               targets: [Set<Int>] = [], notBefore: [Int: Double] = [:], maximumSpread: Double? = nil) {
         let detector = PitchDetector(sampleRate: rate)!
         var heard: [Int] = []
         var sampleTime = 0.0
         var emissions: [Double] = []
+        var ready = false
+        detector.onReady = {
+            precondition(!ready && (0.06...0.09).contains(sampleTime))
+            ready = true
+        }
         detector.onNotes = {
+            precondition(ready)
+            for pitch in $0 {
+                precondition(sampleTime >= notBefore[pitch, default: 0], "Premature strike: \(pitch) at \(sampleTime)")
+            }
             heard.append(contentsOf: $0)
             emissions.append(sampleTime)
         }
         for start in stride(from: 0, to: Int(rate), by: 1024) {
+            if !targets.isEmpty { detector.setTarget(targets[min(emissions.count, targets.count - 1)]) }
             let end = min(start + 1024, Int(rate))
             sampleTime = Double(end) / rate
             let buffer = (start..<end).map { frame in
@@ -54,7 +108,9 @@ struct PitchDetectorChecks {
             }
             buffer.withUnsafeBufferPointer(detector.consume)
         }
-        precondition(heard.sorted() == expected, "At \(rate) Hz, expected \(expected), got \(heard)")
+        precondition(ready)
+        if targets.count > 1 { precondition(heard == expected, "Unexpected sequence: \(heard)") }
+        precondition(heard.sorted() == expected, "At \(rate) Hz, \(notes): expected \(expected), got \(heard)")
         if let maximumSpread, let first = emissions.first, let last = emissions.last {
             precondition(last - first <= maximumSpread, "Chord recognition exceeded the matching window")
         }

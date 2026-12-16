@@ -19,6 +19,7 @@ final class PitchDetector {
     private struct NoteState {
         var frames = 0
         var attackAge = 0
+        var reported = false
         var peak: Float = 0
         var trough: Float = 0
 
@@ -30,9 +31,13 @@ final class PitchDetector {
 
             // Measure the attack before harmonic subtraction. A fading note can change
             // the relative strength of its overtones without striking another key.
-            if trough > 0 {
+            // A steady background tone can exhaust the attack window before the
+            // player starts. Only rearm on a fresh rise, never on a timer alone.
+            if !reported, attackAge >= 9, energy >= peak * 1.5 {
+                self = NoteState(peak: energy)
+            } else if trough > 0 {
                 trough = min(trough, energy)
-                if energy >= trough * 2.2, energy >= peak * 0.36 {
+                if energy >= trough * 2.2, !reported || energy >= peak * 0.36 {
                     self = NoteState(peak: energy)
                 }
             } else if energy < peak * 0.55 {
@@ -42,9 +47,10 @@ final class PitchDetector {
             }
 
             attackAge += 1
-            guard attackAge <= 9, frames < confirmationFrames else { return false }
+            guard attackAge <= 9, !reported else { return false }
             frames = level > 0 ? frames + 1 : 0
-            return frames == confirmationFrames
+            reported = frames >= confirmationFrames
+            return reported
         }
     }
 
@@ -64,7 +70,11 @@ final class PitchDetector {
     private var sum: Float = 0
     private var batch = 0
     private var power: Float = 0
-    private var quiet = 0
+    private var quiet = 3
+    private var expected = Set<Int>()
+    private(set) var revision = 0
+    private var startupFrames = 0
+    var onReady: (() -> Void)?
     var onNotes: ((Set<Int>) -> Void)?
 
     init?(sampleRate: Double) {
@@ -89,6 +99,25 @@ final class PitchDetector {
 
     deinit { vDSP_destroy_fftsetup(fft) }
 
+    // Called on the audio thread. Ordinary score advances must preserve held notes.
+    func setTarget(_ pitches: Set<Int>, revision: Int = 0) {
+        expected = pitches
+        guard revision != self.revision else { return }
+        self.revision = revision
+        clearHistory()
+        index = 0
+        advance = 0
+        batch = 0
+        sum = 0
+        power = 0
+        quiet = 3
+    }
+
+    private func clearHistory() {
+        samples.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
+        states.withUnsafeMutableBufferPointer { $0.update(repeating: NoteState()) }
+    }
+
     func consume(_ buffer: UnsafeBufferPointer<Float>) {
         for sample in buffer {
             sum += sample
@@ -110,15 +139,19 @@ final class PitchDetector {
     }
 
     private func inspect(level: Float) {
+        // Keep the first samples, even if the player starts during warm-up.
+        if startupFrames < 2 {
+            startupFrames += 1
+            if startupFrames == 2 { onReady?() }
+        }
         if level < 0.0035 {
             quiet += 1
-            if quiet == 3 {
-                samples = [Float](repeating: 0, count: Self.window)
-                states = [NoteState](repeating: NoteState(), count: Self.pitchCount)
-            }
-            return
+            if quiet == 3 { clearHistory() }
+            // A short staccato can still be moving into the center of the Hann window.
+            if quiet >= 3 { return }
+        } else {
+            quiet = 0
         }
-        quiet = 0
         for pair in 0..<(Self.window / 2) {
             let offset = pair * 2
             real[pair] = samples[(index + offset) % Self.window] * taper[offset]
@@ -142,15 +175,36 @@ final class PitchDetector {
         for note in pitches.indices {
             guard let bin = pitches[note] else { continue }
             let pitch = Self.firstPitch + note
-            let threshold = max(4, loudest * (pitch >= 82 ? 0.19 : 0.10))
+            let target = expected.contains(pitch)
+            let second = target && hasPartial(note + 12, loudest: loudest)
+            // The third harmonic alone can be a sustained fifth in the other hand.
+            // Only a clear octave supports lowering the bass threshold.
+            let normalThreshold: Float = pitch >= 82 ? 0.19 : 0.10
+            let threshold = max(4, loudest * (second && pitch < 52 ? 0.07 : normalThreshold))
             let strength = estimate(note, threshold: threshold)
             strengths[note] = strength
             let energy = spectrum[Int(bin.center.rounded())]
-            if states[note].update(strength, energy: energy, confirmationFrames: pitch < 52 ? 4 : 3) {
+            let confident = target && strength >= loudest * 0.20 && (second || hasPartial(note + 19, loudest: loudest))
+            let frames = confident ? 2 : (pitch < 52 ? 4 : 3)
+            let strike = states[note].update(strength, energy: energy, confirmationFrames: frames)
+            // Consume the co-attacking octave before the score advances. Preserve
+            // independent octave keys in chords and unassisted detection.
+            if note >= 12, strength > 0, strengths[note - 12] > 0,
+               states[note - 12].attackAge <= 6,
+               expected.contains(pitch - 12) != target {
+                states[note].reported = true
+            } else if strike {
                 strikes.insert(pitch)
             }
         }
         if !strikes.isEmpty { onNotes?(strikes) }
+    }
+
+    // A partial can support a weak fundamental, but never replace it. The third
+    // harmonic lies about two cents above the equal-tempered twelfth.
+    private func hasPartial(_ note: Int, loudest: Float) -> Bool {
+        guard note < pitches.count, let bin = pitches[note] else { return false }
+        return peak(near: bin) >= max(4, loudest * 0.08)
     }
 
     private func estimate(_ note: Int, threshold: Float) -> Float {

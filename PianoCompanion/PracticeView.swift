@@ -241,7 +241,7 @@ struct PracticeView: View {
         if practice.finished {
             content = ("checkmark.circle.fill", practice.feedback == .correct ? "练习完成" : "示范结束", Studio.accent)
         } else if practice.startingInput {
-            content = ("mic", "等待麦克风权限", Studio.muted)
+            content = ("mic", practice.isListening ? "麦克风准备中" : "等待麦克风权限", Studio.muted)
         } else if practice.isPlaying {
             content = ("play.fill", "示范播放中", playbackColor)
         } else if practice.isListening {
