@@ -1,3 +1,4 @@
+import CoreImage
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -22,8 +23,21 @@ struct PhotoScoreRecognizer {
     static let defaultFolder = "图片转谱"
 
     static func draft(xml: Data, firstPage: Data) throws -> ScoreImportDraft {
-        let suggestedTitle = title(from: firstPage)
-        return try ScoreImportDraft(data: xml, suggestedTitle: suggestedTitle ?? defaultTitle, preferSuggestedTitle: suggestedTitle != nil)
+        let (title, tempo) = header(from: firstPage)
+        var data = xml
+        if let tempo, var score = String(data: xml, encoding: .utf8),
+           !score.contains("<metronome"), !score.contains("tempo="),
+           let firstNote = score.range(of: "<note>") {
+            // The native reader emits the opening attributes before the first note.
+            let direction = """
+            <direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit>\
+            <per-minute>\(tempo)</per-minute></metronome></direction-type><staff>1</staff>\
+            <sound tempo="\(tempo)"/></direction>
+            """
+            score.insert(contentsOf: direction, at: firstNote.lowerBound)
+            data = Data(score.utf8)
+        }
+        return try ScoreImportDraft(data: data, suggestedTitle: title ?? defaultTitle, preferSuggestedTitle: title != nil)
     }
 
     static func normalizedPage(_ data: Data) throws -> Data {
@@ -47,17 +61,36 @@ struct PhotoScoreRecognizer {
         "曲谱 \(Date.now.formatted(.dateTime.month(.twoDigits).day(.twoDigits).hour().minute()))"
     }
 
-    static func title(from image: Data) -> String? {
+    private static func header(from image: Data) -> (String?, Int?) {
+        guard let page = CIImage(data: image) else { return (nil, nil) }
+        // Transparent scores need the same white paper for OCR and note recognition.
+        let paper = page.composited(over: CIImage(color: .white)).cropped(to: page.extent)
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = ["zh-Hans", "en-US"]
-        request.regionOfInterest = CGRect(x: 0.12, y: 0.76, width: 0.76, height: 0.24)
-        guard (try? VNImageRequestHandler(data: image).perform([request])) != nil else { return nil }
-        let lines = (request.results ?? [])
-            .filter { abs($0.boundingBox.midX - 0.5) < 0.23 }
+        request.minimumTextHeight = 0.005
+        request.regionOfInterest = CGRect(x: 0, y: 0.75, width: 1, height: 0.25)
+        guard (try? VNImageRequestHandler(ciImage: paper).perform([request])) != nil else { return (nil, nil) }
+        let observations = request.results ?? []
+        let lines = observations
+            .filter { abs($0.boundingBox.midX - 0.5) < 0.18 }
             .sorted { $0.boundingBox.midY > $1.boundingBox.midY }
             .compactMap { $0.topCandidates(1).first?.string.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return chooseTitle(from: lines)
+        let markings = observations.filter { $0.boundingBox.midX < 0.5 }
+            .compactMap { $0.topCandidates(1).first?.string }
+        return (chooseTitle(from: lines), quarterTempo(in: markings))
+    }
+
+    static func quarterTempo(in lines: [String]) -> Int? {
+        // Vision often reads the quarter-note head as a bullet. Reject ranges,
+        // other beat units, bare numbers (fingerings) and conflicting markings.
+        let values = Set(lines.compactMap { line -> Int? in
+            let compact = line.filter { !$0.isWhitespace }
+            guard compact.range(of: #"^[♩•●][=＝][0-9]{2,3}$"#, options: .regularExpression) != nil,
+                  let bpm = Int(compact.dropFirst(2)), (30...240).contains(bpm) else { return nil }
+            return bpm
+        })
+        return values.count == 1 ? values.first : nil
     }
 
     static func chooseTitle(from lines: [String]) -> String? {

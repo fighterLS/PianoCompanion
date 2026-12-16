@@ -1,0 +1,82 @@
+import AppKit
+import WebKit
+
+// Run from the repository root on macOS:
+// swiftc -parse-as-library Tests/PhotoScoreChecks.swift PianoCompanion/{PhotoScoreRecognizer,Library,ExamCatalog}.swift -o /tmp/photo-check
+// /tmp/photo-check
+@main @MainActor
+final class PhotoScoreChecks: NSObject, WKScriptMessageHandler {
+    private var web: WKWebView!
+
+    static func main() {
+        precondition(PhotoScoreRecognizer.quarterTempo(in: ["3", "•= 76"]) == 76)
+        precondition(PhotoScoreRecognizer.quarterTempo(in: ["♩ = 120–132", "♪ = 96", "76"]) == nil)
+        precondition(PhotoScoreRecognizer.quarterTempo(in: ["♩=76", "♩=90"]) == nil)
+
+        _ = NSApplication.shared
+        let checks = PhotoScoreChecks()
+        let config = WKWebViewConfiguration()
+        config.userContentController.add(checks, name: "score")
+        checks.web = WKWebView(frame: CGRect(x: 0, y: 0, width: 1024, height: 768), configuration: config)
+        let url = URL(fileURLWithPath: "PianoCompanion/ScoreWeb/score.html").absoluteURL
+        checks.web.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20) { fatalError("Score renderer timed out") }
+        RunLoop.main.run()
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        let body = message.body as! [String: Any]
+        switch body["kind"] as? String {
+        case "ready":
+            web.callAsyncJavaScript("""
+            // Offscreen WebKit suspends animation frames.
+            window.requestAnimationFrame = f => setTimeout(f, 0);
+            const plain = xml.replace("homr", "other");
+            if (preparePhotoScore(plain).xml !== plain) throw Error("Changed non-photo score");
+            const repeated = xml.replaceAll(/<tie[d]? type="[^"]+"\\/>/g, "");
+            if (preparePhotoScore(repeated).xml.includes("<tie ")) throw Error("Tied a reattack");
+            const uneven = xml.replace("<duration>4</duration>", "<duration>5</duration>");
+            if (preparePhotoScore(uneven).xml.includes("<beam ")) throw Error("Changed uneven voices");
+            await loadScore(xml, "Check");
+            """, arguments: ["xml": Self.sample], in: nil, in: .page) { result in
+                if case .failure(let error) = result { fatalError(String(describing: error)) }
+            }
+        case "loaded":
+            let data = Data((body["value"] as! String).utf8)
+            let score = try! JSONDecoder().decode(ScoreData.self, from: data)
+            let moments = score.moments
+            precondition(moments.map(\.time) == [0, 0.375, 0.5, 0.75])
+            precondition(moments[0].notes.map(\.pitch).sorted() == [48, 67])
+            precondition(moments[1].notes.map(\.pitch).sorted() == [60, 64])
+            precondition(moments[1].notes.allSatisfy { $0.hand == .right && $0.duration == 0.375 })
+            precondition(moments[2].notes.count == 1 && moments[2].notes[0].hand == .left)
+            precondition(score.end == 1)
+            print("Photo score checks passed")
+            exit(0)
+        default: fatalError("Unexpected renderer message: \(body)")
+        }
+    }
+
+    // Two beats with interleaved voices. Only the upper note of a syncopated
+    // dyad has a tie; the final eighth is a real reattack.
+    private static let sample = """
+    <score-partwise version="4.0">
+    <identification><encoding><software>homr</software></encoding></identification>
+    <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
+    <part id="P1"><measure number="1">
+    <attributes><divisions>4</divisions><time><beats>2</beats><beat-type>4</beat-type></time><staves>2</staves>
+    <clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
+    <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><voice>5</voice><staff>2</staff><!-- homr-voice: lower --></note>
+    <backup><duration>4</duration></backup>
+    <note><pitch><step>G</step><octave>4</octave></pitch><duration>3</duration><type>eighth</type><dot/><voice>1</voice><staff>1</staff></note>
+    <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/><type>16th</type><voice>1</voice><staff>1</staff><notations><tied type="start"/></notations></note>
+    <note><chord/><pitch><step>C</step><octave>4</octave></pitch><duration>1</duration><type>16th</type><voice>1</voice><staff>1</staff></note>
+    <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><tie type="stop"/><type>eighth</type><voice>1</voice><staff>1</staff><notations><tied type="stop"/></notations></note>
+    <note><chord/><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><voice>1</voice><staff>1</staff></note>
+    <backup><duration>2</duration></backup>
+    <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><voice>5</voice><staff>2</staff></note>
+    <backup><duration>2</duration></backup>
+    <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><voice>1</voice><staff>1</staff></note>
+    </measure></part></score-partwise>
+    """
+}

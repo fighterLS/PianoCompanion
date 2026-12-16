@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval'; style-src 'unsafe-inline'; font-src data:; img-src data:; connect-src 'self'">
 <style>
   body { margin: 0; color: #23342f; background: #fffefa; padding: 10px 0 var(--clearance, 45px); }
   h1 { margin: 6px 20px 4px; text-align: center; font: 600 20px system-ui; overflow-wrap: anywhere; }
@@ -20,6 +20,7 @@
   #score:not(.fingering) .fing { visibility: hidden; }
 </style>
 <script src="verovio-toolkit-wasm.js"></script>
+<script src="photo-score.js"></script>
 </head>
 <body>
 <h1 id="title"></h1>
@@ -52,13 +53,14 @@
   async function loadScore(musicXML, title) {
     try {
       document.getElementById("title").textContent = title;
+      const prepared = preparePhotoScore(musicXML);
       toolkit.setOptions({
         pageWidth: 2150, pageHeight: 3800, adjustPageHeight: true, scale: 27,
         svgViewBox: true, pageMarginTop: 30, pageMarginBottom: 34,
         pageMarginLeft: 60, pageMarginRight: 60, header: "none", footer: "none",
-        breaks: "auto", spacingSystem: 14, minLastJustification: 0
+        breaks: prepared.breaks, spacingSystem: 14, minLastJustification: 0
       });
-      if (!toolkit.loadData(musicXML)) throw Error("MusicXML could not be loaded");
+      if (!toolkit.loadData(prepared.xml)) throw Error("MusicXML could not be loaded");
       const pages = toolkit.getPageCount();
       score.replaceChildren(measureHighlight, playhead);
       drawPage(1);
@@ -103,6 +105,7 @@
         resolved.set(id, {id: original, pitch: values.pitch, hand: info.hand, finger: info.finger,
           duration: Math.max(.08, values.duration / 1000 || .25)});
       }
+      if (prepared.photo) joinPhotoTies(mei, starts, resolved);
       const moments = starts.map(entry => {
         const notes = entry.on.map(id => resolved.get(id)).filter(Boolean);
         return {time: entry.tstamp / 1000, measure: noteInfo.get(notes[0]?.id)?.measure || 1, notes};
