@@ -37,6 +37,11 @@ final class PhotoScoreChecks: NSObject, WKScriptMessageHandler {
             if (preparePhotoScore(repeated).xml.includes("<tie ")) throw Error("Tied a reattack");
             const uneven = xml.replace("<duration>4</duration>", "<duration>5</duration>");
             if (preparePhotoScore(uneven).xml.includes("<beam ")) throw Error("Changed uneven voices");
+            const marked = new DOMParser().parseFromString(preparePhotoScore(xml).xml, "application/xml");
+            const pedals = [...marked.querySelectorAll("direction:has(pedal)")];
+            if (pedals.length !== 2 || pedals.some(d => d.nextElementSibling.querySelector("staff")?.textContent !== "2")) {
+                throw Error("Lost pedal anchor while separating hands");
+            }
             await loadScore(xml, "Check");
             """, arguments: ["xml": Self.sample], in: nil, in: .page) { result in
                 if case .failure(let error) = result { fatalError(String(describing: error)) }
@@ -47,6 +52,7 @@ final class PhotoScoreChecks: NSObject, WKScriptMessageHandler {
             let moments = score.moments
             precondition(moments.map(\.time) == [0, 0.375, 0.5, 0.75])
             precondition(moments[0].notes.map(\.pitch).sorted() == [48, 67])
+            precondition(moments[0].notes.first(where: { $0.pitch == 48 })?.finger == 5)
             precondition(moments[1].notes.map(\.pitch).sorted() == [60, 64])
             precondition(moments[1].notes.allSatisfy { $0.hand == .right && $0.duration == 0.375 })
             precondition(moments[2].notes.count == 1 && moments[2].notes[0].hand == .left)
@@ -66,7 +72,8 @@ final class PhotoScoreChecks: NSObject, WKScriptMessageHandler {
     <part id="P1"><measure number="1">
     <attributes><divisions>4</divisions><time><beats>2</beats><beat-type>4</beat-type></time><staves>2</staves>
     <clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>
-    <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><voice>5</voice><staff>2</staff><!-- homr-voice: lower --></note>
+    <direction placement="below"><direction-type><pedal type="start" line="yes"/></direction-type><staff>2</staff></direction>
+    <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><voice>5</voice><staff>2</staff><notations><technical><fingering placement="below">5</fingering></technical></notations><!-- homr-voice: lower --></note>
     <backup><duration>4</duration></backup>
     <note><pitch><step>G</step><octave>4</octave></pitch><duration>3</duration><type>eighth</type><dot/><voice>1</voice><staff>1</staff></note>
     <note><pitch><step>E</step><octave>4</octave></pitch><duration>1</duration><tie type="start"/><type>16th</type><voice>1</voice><staff>1</staff><notations><tied type="start"/></notations></note>
@@ -74,6 +81,7 @@ final class PhotoScoreChecks: NSObject, WKScriptMessageHandler {
     <note><pitch><step>E</step><octave>4</octave></pitch><duration>2</duration><tie type="stop"/><type>eighth</type><voice>1</voice><staff>1</staff><notations><tied type="stop"/></notations></note>
     <note><chord/><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><voice>1</voice><staff>1</staff></note>
     <backup><duration>2</duration></backup>
+    <direction placement="below"><direction-type><pedal type="stop" line="yes"/></direction-type><staff>2</staff></direction>
     <note><pitch><step>C</step><octave>3</octave></pitch><duration>4</duration><type>quarter</type><voice>5</voice><staff>2</staff></note>
     <backup><duration>2</duration></backup>
     <note><pitch><step>C</step><octave>4</octave></pitch><duration>2</duration><type>eighth</type><voice>1</voice><staff>1</staff></note>

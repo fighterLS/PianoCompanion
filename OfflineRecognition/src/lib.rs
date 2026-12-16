@@ -1,3 +1,5 @@
+mod marks;
+
 use partsong_native_reader::{PageIn, Reader};
 use roxmltree::{Document, Node};
 use std::{
@@ -111,7 +113,8 @@ fn read(directory: &Path, pages: &[ImagePage], stop: &AtomicBool) -> Result<Stri
         let score = reader
             .recognise(&page, None, &|_| {}, stop)
             .map_err(|error| format!("Page {}: {}", index + 1, error.msg))?;
-        xml.push(score.musicxml);
+        // Image coordinates in the reader's comments are local to this page.
+        xml.push(marks::annotate(score.musicxml, page.rgba, w, h));
     }
     merge_pages(&xml)
 }

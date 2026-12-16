@@ -24,9 +24,16 @@ function preparePhotoScore(xml) {
   // extra rests. Reorder only when every voice is continuous and has the same span.
   function normalizeMeasure(measure, beat) {
     const voices = new Map(), moves = [];
-    let cursor = 0, previous;
+    let cursor = 0, previous, pedal = null;
     for (const item of measure.children) {
       const tag = item.localName;
+      // Pedal marks are anchored immediately before the matching bass attack.
+      if (tag === "direction" && item.querySelector("pedal") && !item.querySelector("offset")) {
+        if (pedal) return;
+        pedal = item;
+        continue;
+      }
+      if (pedal && (tag !== "note" || item.querySelector("chord"))) return;
       if (!voices.size && ["print", "attributes", "direction", "barline"].includes(tag)) continue;
       if (tag === "barline" && !item.nextElementSibling) continue;
       const duration = Number(item.querySelector("duration")?.textContent);
@@ -50,14 +57,15 @@ function preparePhotoScore(xml) {
         voice.groups.at(-1).notes.push(item);
       } else {
         if (voice.end !== cursor) return;
-        voice.groups.push({onset: cursor, duration, notes: [item]});
+        voice.groups.push({onset: cursor, duration, notes: [item], pedal});
+        pedal = null;
         cursor += duration;
         voice.end = cursor;
       }
       previous = voice;
     }
     const parts = [...voices.values()].sort((a, b) => Number(a.staff) - Number(b.staff));
-    if (!parts.length || !parts.every(v => v.end === parts[0].end)) return;
+    if (pedal || !parts.length || !parts.every(v => v.end === parts[0].end)) return;
     const tail = measure.lastElementChild.localName === "barline" ? measure.lastElementChild : null;
     moves.forEach(move => move.remove());
     for (const [index, voice] of parts.entries()) {
@@ -76,6 +84,7 @@ function preparePhotoScore(xml) {
       }
       for (const [i, group] of groups.entries()) {
         if (i) completeTie(groups[i - 1], group, beat);
+        if (group.pedal) measure.insertBefore(group.pedal, tail);
         for (const note of group.notes) measure.insertBefore(note, tail);
       }
     }
