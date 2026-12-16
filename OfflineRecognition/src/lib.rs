@@ -143,14 +143,24 @@ fn merge_pages(pages: &[String]) -> Result<String, String> {
             result.push_str(&text[..bars[0].range().start]);
             ending = &text[bars.last().unwrap().range().end..];
         }
-        for bar in bars {
+        for (offset, bar) in bars.into_iter().enumerate() {
             number += 1;
             let attribute = bar.attribute_node("number").ok_or("Measure is missing its number")?;
             let value = attribute.range_value();
             let range = bar.range();
             result.push_str(&text[range.start..value.start]);
             result.push_str(&number.to_string());
-            result.push_str(&text[value.end..range.end]);
+            let content = &text[value.end..range.end];
+            // The first system of a separately recognized page has no break.
+            // Keep the original line boundary on our continuous scrolling score.
+            if index > 0 && offset == 0 && !bar.children().any(|n| n.has_tag_name("print")) {
+                let start = content.find('>').ok_or("Invalid measure tag")? + 1;
+                result.push_str(&content[..start]);
+                result.push_str(r#"<print new-system="yes"/>"#);
+                result.push_str(&content[start..]);
+            } else {
+                result.push_str(content);
+            }
             result.push('\n');
         }
     }
@@ -180,6 +190,8 @@ mod tests {
         assert_eq!(bars.len(), 2);
         assert_eq!(bars[0].attribute("number"), Some("1"));
         assert_eq!(bars[1].attribute("number"), Some("2"));
+        assert!(!bars[0].children().any(|n| n.has_tag_name("print")));
+        assert_eq!(bars[1].first_element_child().unwrap().attribute("new-system"), Some("yes"));
         let pitches: Vec<_> = parts[0]
             .descendants()
             .filter(|node| node.has_tag_name("step"))

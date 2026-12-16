@@ -85,6 +85,7 @@
           parent = parent.parentElement;
         }
         const id = xmlID(note), finger = fingers.get(id);
+        if (prepared.photo && id?.startsWith("photo-lh-")) hand = 2;
         noteInfo.set(id, {hand, measure, finger: Number.isInteger(finger) && finger >= 1 && finger <= 5 ? finger : null});
       }
       const timemap = toolkit.renderToTimemap({includeMeasures: true});
@@ -115,7 +116,8 @@
         await new Promise(resolve => requestAnimationFrame(resolve));
         drawPage(page);
       }
-      send("loaded", JSON.stringify({moments, measures: measures.map((_, index) => index + 1), end}));
+      send("loaded", JSON.stringify({moments, measures: measures.map((_, index) => index + 1), end,
+        reviewMeasures: prepared.review}));
     } catch (error) {
       send("error", String(error));
     }
@@ -128,8 +130,14 @@
     if (mode !== previousMode) {
       score.querySelectorAll(".staff").forEach(element => {
         const notes = [...element.querySelectorAll(".note")];
-        const hand = notes.map(note => noteInfo.get(note.id)?.hand).find(Boolean);
-        element.classList.toggle("dimmed", hand !== undefined && mode !== 0 && hand !== mode);
+        const hands = new Set(notes.map(note => noteInfo.get(note.id)?.hand).filter(Boolean));
+        element.classList.toggle("dimmed", hands.size === 1 && mode !== 0 && !hands.has(mode));
+        if (hands.size > 1) {
+          for (const note of notes) {
+            const hand = noteInfo.get(note.id)?.hand;
+            note.classList.toggle("dimmed", !!hand && mode !== 0 && hand !== mode);
+          }
+        }
       });
       previousMode = mode;
     }

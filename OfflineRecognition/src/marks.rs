@@ -1,5 +1,7 @@
 //! Optional marks outside the staves. Only add notation to notes already read by
 //! homr; a missing anchor or an ambiguous image must not change the music.
+#[path = "marks/symbols.rs"]
+mod symbols;
 use roxmltree::{Document, Node};
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -284,9 +286,9 @@ pub fn annotate(xml: String, rgba: &[u8], w: usize, h: usize) -> String {
         if left >= right
             || right > w
             || x >= w
-            || bottom.saturating_sub(top) < 16
+            || !(16..=192).contains(&bottom.saturating_sub(top))
             || bottom > h
-            || pitch(&note).is_none()
+            || (pitch(&note).is_none() && !note.children().any(|n| n.has_tag_name("rest")))
         {
             continue;
         }
@@ -322,7 +324,20 @@ pub fn annotate(xml: String, rgba: &[u8], w: usize, h: usize) -> String {
     let mut edits = Vec::new();
     let mut continuation = None;
     let has_pedal = doc.descendants().any(|n| n.has_tag_name("pedal"));
-    for (&(_, bounds, bass), events) in &staves {
+    let has_octave = doc.descendants().any(|n| n.has_tag_name("octave-shift"));
+    for (&(_, bounds, bass), events) in &mut staves {
+        if bass && !has_pedal {
+            image.printed_pedals(bounds, events, &mut edits);
+        }
+        // Only text pedals can be anchored to a rest.
+        events.retain(|e| pitch(&e.notes[0]).is_some());
+        if !has_octave {
+            image.octaves(bounds, bass, events, &mut edits);
+        }
+        if !bass {
+            image.left_hand(bounds, events, &mut edits);
+            image.repeated_heads(bounds, events, &mut edits);
+        }
         if bass && !has_pedal {
             // An open end can only pair with the immediately following system.
             let mut down = continuation.take();

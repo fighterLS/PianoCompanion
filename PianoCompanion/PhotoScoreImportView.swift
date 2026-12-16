@@ -16,6 +16,7 @@ struct PhotoScoreImportView: View {
     @State private var job: Task<Void, Never>?
     @State private var draft: ScoreImportDraft?
     @State private var previewReady = false
+    @State private var reviewMeasures: [Int] = []
     @State private var title = ""
     @State private var folder = ""
     @State private var error: String?
@@ -28,7 +29,11 @@ struct PhotoScoreImportView: View {
                     if let draft {
                         ScoreView(xml: String(decoding: draft.data, as: UTF8.self), title: draft.title,
                                   bottomClearance: 12, highlights: [], hand: .both, fingers: true, playing: false,
-                                  onLoad: { _ in previewReady = true }, onError: {
+                                  onLoad: { score in
+                                      reviewMeasures = score.reviewMeasures ?? []
+                                      previewReady = true
+                                  }, onError: {
+                                      reviewMeasures = []
                                       previewReady = false
                                       error = PhotoScoreError.recognition.localizedDescription
                                   }, onNote: { _ in }, onMeasure: { _ in }, onBackgroundTap: {})
@@ -50,6 +55,14 @@ struct PhotoScoreImportView: View {
                         VStack(alignment: .leading, spacing: 12) {
                             ScoreDetailsFields(title: $title, folder: $folder, folders: folders,
                                                suggestedTitle: draft.title, suggestedFolder: PhotoScoreRecognizer.defaultFolder)
+                            if !reviewMeasures.isEmpty {
+                                let numbers = reviewMeasures.map(String.init).joined(separator: "、")
+                                Label("建议对照原图复核第 \(numbers) 小节的音符、节拍和左右手分配。", systemImage: "exclamationmark.triangle")
+                                    .font(.footnote)
+                                    .foregroundStyle(Studio.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("photoScoreReview")
+                            }
                             if let error { errorLabel(error) }
                         }
                         .padding(16)
@@ -70,6 +83,7 @@ struct PhotoScoreImportView: View {
                         Button("返回") {
                             draft = nil
                             previewReady = false
+                            reviewMeasures = []
                             error = nil
                         }
                         .disabled(saving)

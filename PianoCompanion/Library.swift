@@ -86,6 +86,7 @@ struct ScoreData: Decodable, Sendable {
     let moments: [ScoreMoment]
     let measures: [Int]
     let end: Double
+    let reviewMeasures: [Int]?
 }
 
 enum ImportError: LocalizedError {
