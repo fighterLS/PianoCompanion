@@ -11,14 +11,24 @@ struct PitchDetectorChecks {
         var duration: Double = 0.36
         var volume: Double = 0.09
         var second: Double = 0.36
+        var stretch: Double = 0
 
         func sample(at time: Double) -> Double {
             let age = time - start
             guard age >= 0, age < duration else { return 0 }
             let frequency = 440 * pow(2, Double(pitch - 69) / 12)
             let envelope = min(1, age / 0.008, (duration - age) / 0.03) * exp(-2 * age)
-            let phase = 2 * Double.pi * frequency * age
-            return volume * envelope * (sin(phase) + second * sin(2 * phase) + 0.16 * sin(3 * phase))
+            if stretch == 0 {
+                let phase = 2 * Double.pi * frequency * age
+                return volume * envelope * (sin(phase) + second * sin(2 * phase) + 0.16 * sin(3 * phase))
+            }
+            let weights = [1.0, second, 0.16]
+            let wave = weights.enumerated().reduce(0.0) { sum, item in
+                let n = Double(item.offset + 1)
+                let partial = frequency * n * sqrt(1 + stretch * n * n)
+                return sum + item.element * sin(2 * .pi * partial * age)
+            }
+            return volume * envelope * wave
         }
     }
 
@@ -36,6 +46,8 @@ struct PitchDetectorChecks {
             // The fast path must not convert a held key into timed repeats.
             expect([Note(pitch: 62, start: 0, duration: 0.95)], rate: rate, [62],
                    targets: [[62], [62], [62]])
+            expect([Note(pitch: 36, start: 0, duration: 0.95, stretch: 0.0004)], rate: rate, [36],
+                   targets: [[36], [36], [36]])
             expect([Note(pitch: 60, start: 0, duration: 0.10),
                     Note(pitch: 64, start: 0.52, duration: 0.24)],
                    rate: rate, [60, 64], targets: [[60], [64]], notBefore: [64: 0.52])
@@ -84,7 +96,10 @@ struct PitchDetectorChecks {
             (0..<16).map { $0.isMultiple(of: 2) ? 62 : 60 },
             (0..<16).map { $0.isMultiple(of: 2) ? 75 : 74 },
             [43, 45, 47, 48, 50, 52, 53, 55, 57, 55, 53, 52, 50, 48, 47, 45],
-            [60, 62, 64, 65, 67, 69, 71, 72, 74, 72, 71, 69, 67, 65, 64, 62]
+            [60, 62, 64, 65, 67, 69, 71, 72, 74, 72, 71, 69, 67, 65, 64, 62],
+            Array(repeating: 36, count: 8),
+            Array(repeating: 38, count: 8),
+            Array(repeating: 40, count: 8)
         ]
         var failures = 0
         var delays: [Double] = []
@@ -92,7 +107,8 @@ struct PitchDetectorChecks {
             let step = 15 / Double(bpm)
             for run in runs {
                 let notes = run.enumerated().map {
-                    Note(pitch: $0.element, start: 0.1 + Double($0.offset) * step, duration: 1.5 * step)
+                    Note(pitch: $0.element, start: 0.1 + Double($0.offset) * step, duration: 1.5 * step,
+                         stretch: $0.element <= 40 ? 0.0004 : 0)
                 }
                 let detector = PitchDetector(sampleRate: rate)!
                 var index = 0

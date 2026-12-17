@@ -24,26 +24,48 @@ final class PitchDetector {
         var frames = 0
         var last = -100
         var rise = -100
+        var accepted = SIMD3<Float>.zero
 
         // A re-strike changes the balance of the partials even when the old
         // fundamental hasn't decayed (or cancels the new one in opposite phase).
-        mutating func update(_ levels: SIMD3<Float>, valid: Bool, tick: Int, target: Bool) -> Bool {
+        mutating func update(_ levels: SIMD3<Float>, valid: Bool, tick: Int, target: Bool,
+                              tolerateGap: Bool = false) -> Bool {
             defer { previous = levels }
             if tick - last <= 5 {
-                trough = levels
+                // Keep the dip that begins the next low-note strike. Resetting
+                // to the current peak hides a restrike that starts in this window.
+                trough = tolerateGap ? pointwiseMin(trough, levels) : levels
                 frames = 0
                 return false
             }
             trough = pointwiseMin(trough, levels)
             // A nearby new key can modulate the previous key's tail. Require a
             // stronger rise before re-reporting a key the score has left.
-            let rising = levels - trough * (target ? 1.25 : 1.5)
+            // Low notes also bounce about 50 ms after a strike; demand a
+            // clearer rise there than for an ordinary target.
+            let riseFactor: Float = tolerateGap ? 1.38 : (target ? 1.25 : 1.5)
+            let rising = levels - trough * riseFactor
             let scale = max(1, levels.max() * (target ? 0.032 : 0.06))
             let attack = pointwiseMin(rising, (levels - previous) * 5).max() > scale
             if attack { rise = tick }
-            frames = valid && tick - rise <= 5 ? frames + 1 : 0
+            if tolerateGap {
+                // Low partials beat against the previous strike and skip hops.
+                if valid && tick - rise <= 6 { frames += 1 }
+                else if tick - rise > 6 { frames = 0 }
+            } else {
+                frames = valid && tick - rise <= 5 ? frames + 1 : 0
+            }
             guard frames >= (target ? 2 : 3) else { return false }
+            // Self-beating within 70 ms only nudges the old peak. A real
+            // restrike that soon is at least twice as loud; later ones are not.
+            if tolerateGap, accepted.max() > 0, tick - last < 9, levels.max() < accepted.max() * 2 {
+                frames = 0
+                rise = -100
+                return false
+            }
             last = tick
+            trough = levels
+            accepted = levels
             return true
         }
     }
@@ -234,9 +256,10 @@ final class PitchDetector {
             let amplitude = peak(near: bin)
             strengths[i] = amplitude
             let target = expected.contains(pitch)
-            // A short window cannot separate neighbouring bass fundamentals
-            // reliably. Use it only with a score target and a tuned partial.
-            guard pitch >= 40 else { continue }
+            // Below E2 the short window cannot separate neighbouring
+            // fundamentals. Use it only to retrigger the expected key.
+            guard pitch >= 36, target || pitch >= 40 else { continue }
+            if shadowed(pitch, bins: shortBins) { continue }
             let center = Int(bin.center.rounded())
             let levels = SIMD3(spectrum[center],
                                2 * center < Self.shortFFT / 2 ? spectrum[2 * center] : 0,
@@ -248,7 +271,13 @@ final class PitchDetector {
             var valid = false
             let age = tick - attacks[i].last
             let residual = !target && !expected.isEmpty && age <= 36 && attacks[i].trough.x > levels.x * 0.15
-            if !octave && levels.x >= threshold && !residual && (target || pitch >= 52) {
+            if target && pitch <= 40 {
+                // The short window cannot resolve these fundamentals. A moving
+                // octave or twelfth is enough evidence of a new strike.
+                let second = hasPartial(i + 12, loudest: loudest, bins: shortBins)
+                let third = hasPartial(i + 19, loudest: loudest, bins: shortBins)
+                valid = second && third
+            } else if !octave && levels.x >= threshold && !residual && (target || pitch >= 52) {
                 let second = hasPartial(i + 12, loudest: loudest, bins: shortBins)
                 let third = hasPartial(i + 19, loudest: loudest, bins: shortBins)
                 // When bass peaks overlap, two independently resolved partials
@@ -262,7 +291,7 @@ final class PitchDetector {
                     valid = valid && (levels.y > floor.y * 1.25 + 1 || levels.z > floor.z * 1.25 + 1)
                 }
             }
-            if !valid && target && !octave && (8...20).contains(age) {
+            if !valid && pitch >= 40 && target && !octave && (8...20).contains(age) {
                 // Destructive interference can briefly erase a repeated
                 // fundamental. Require its rebound AND a growing, tuned octave.
                 let trough = attacks[i].trough
@@ -270,7 +299,8 @@ final class PitchDetector {
                     levels.y > max(loudest * 0.75, trough.y * 1.15) &&
                     hasPartial(i + 12, loudest: loudest, bins: shortBins)
             }
-            if attacks[i].update(levels, valid: valid, tick: tick, target: target) {
+            if attacks[i].update(levels, valid: valid, tick: tick, target: target,
+                                  tolerateGap: target && pitch <= 40) {
                 if target { lastTargetAttack = tick }
                 pending.insert(pitch)
             }
@@ -323,11 +353,28 @@ final class PitchDetector {
                     return !chordTone && tick - attacks[other].last < 30
                 }
                 let weakTail = !target && tick - lastTargetAttack < 30 && strength < loudest * 0.18
-                if !trailingOctave && !duplicate && !weakTail {
+                if !trailingOctave && !duplicate && !weakTail && !shadowed(pitch, bins: pitches) {
                     pending.insert(pitch)
                 }
             }
         }
+    }
+
+    // A just-confirmed bass note explains its octave and twelfth. Keep a real
+    // upper key when the score is asking for it, and keep unassisted detection.
+    private func shadowed(_ pitch: Int, bins: [PitchBin?]) -> Bool {
+        guard !expected.isEmpty, !expected.contains(pitch) else { return false }
+        for interval in [12, 19] {
+            let index = pitch - interval - Self.firstPitch
+            guard (0..<Self.pitchCount).contains(index) else { continue }
+            let age = tick - attacks[index].last
+            if (0...18).contains(age) { return true }
+            guard let lowerBin = bins[index], let upperBin = bins[pitch - Self.firstPitch] else { continue }
+            let fundamental = peak(near: lowerBin)
+            let harmonic = peak(near: upperBin)
+            if fundamental >= max(6, harmonic * 0.5), harmonic >= 4 { return true }
+        }
+        return false
     }
 
     // A partial can support a weak fundamental, but never replace it. The third

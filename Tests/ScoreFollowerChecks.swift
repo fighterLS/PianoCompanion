@@ -45,6 +45,36 @@ struct ScoreFollowerChecks {
         precondition(repeated.accept([64], at: 0.2)?.position == 1)
         precondition(repeated.accept([64], at: 0.3)?.position == 1)
 
+        var steady = ScoreFollower(targets: Array(repeating: [62], count: 5), mode: .adaptive)
+        for index in 0..<5 {
+            precondition(steady.accept([62], at: Double(index) * 0.09)?.position == index + 1)
+        }
+        var skipped = ScoreFollower(targets: Array(repeating: [62], count: 6), mode: .adaptive)
+        precondition(skipped.accept([62], at: 0)?.position == 1)
+        precondition(skipped.accept([62], at: 0.09)?.position == 2)
+        precondition(skipped.accept([62], at: 0.18)?.position == 3)
+        let samePitch = skipped.accept([62], at: 0.36)!
+        precondition(samePitch.position == 5 && samePitch.feedback == .recovered)
+        precondition(skipped.accept([62], at: 0.45)?.position == 6)
+
+        let alternating: [Set<Int>] = [[62], [67], [62], [67], [62], [67], [62], [67]]
+        var alternated = ScoreFollower(targets: alternating, mode: .adaptive)
+        precondition(alternated.accept([62], at: 0)?.position == 1)
+        precondition(alternated.accept([67], at: 0.09)?.position == 2)
+        precondition(alternated.accept([62], at: 0.18)?.position == 3)
+        precondition(alternated.accept([62], at: 0.36)?.feedback == .wrong(62))
+        let swapped = alternated.accept([67], at: 0.45)!
+        precondition(swapped.position == 6 && swapped.feedback == .recovered)
+        precondition(alternated.accept([62], at: 0.54)?.position == 7)
+        precondition(alternated.accept([67], at: 0.63)?.position == 8)
+
+        var unfinished = ScoreFollower(targets: [[43, 67], [69], [71], [72]], mode: .adaptive)
+        precondition(unfinished.accept([43], at: 0)?.feedback == .partial(1, 2))
+        precondition(unfinished.accept([69], at: 0.10)?.feedback == .wrong(69))
+        let yielded = unfinished.accept([71], at: 0.19)!
+        precondition(yielded.position == 3 && yielded.feedback == .recovered)
+        precondition(unfinished.accept([72], at: 0.28)?.position == 4)
+
         let melody = [60, 62, 64, 65, 67, 69, 71, 72, 74, 72, 71, 69, 67, 65, 64, 62].map { [$0] }
         for rate in [44_100.0, 48_000.0] {
             for bpm in [120, 150, 180] {
