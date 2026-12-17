@@ -201,8 +201,14 @@ struct LibraryView: View {
                 .accessibilityIdentifier("importScore")
             }
             if category == .exam {
-                SegmentBar(options: Array(1...6), selected: grade, title: { "\($0) 级" }) { grade = $0 }
-                    .accessibilityLabel("选择考级级别")
+                ViewThatFits(in: .horizontal) {
+                    SegmentBar(options: Array(1...10), selected: grade, title: { "\($0) 级" }) { grade = $0 }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        SegmentBar(options: Array(1...10), selected: grade, title: { "\($0) 级" }) { grade = $0 }
+                            .fixedSize(horizontal: true, vertical: false)
+                    }
+                }
+                .accessibilityLabel("选择考级级别")
             }
         }
         .padding(.horizontal, 20)

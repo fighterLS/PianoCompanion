@@ -1,3 +1,4 @@
+mod fold;
 mod marks;
 
 use partsong_native_reader::{PageIn, Reader};
@@ -114,7 +115,8 @@ fn read(directory: &Path, pages: &[ImagePage], stop: &AtomicBool) -> Result<Stri
             .recognise(&page, None, &|_| {}, stop)
             .map_err(|error| format!("Page {}: {}", index + 1, error.msg))?;
         // Image coordinates in the reader's comments are local to this page.
-        xml.push(marks::annotate(score.musicxml, page.rgba, w, h));
+        // Extra single-staff parts are the same measures read beside the piano part.
+        xml.push(fold::fold_extra_parts(&marks::annotate(score.musicxml, page.rgba, w, h)));
     }
     merge_pages(&xml)
 }

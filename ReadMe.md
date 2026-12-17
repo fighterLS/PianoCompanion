@@ -4,7 +4,7 @@
 
 ## 功能
 
-- **曲库**　内置 54 首中国音乐学院《钢琴（一级～六级）》精品教材考级曲目，按级别、规定 A 组、规定 B 组和自选曲目浏览。另有 4 首入门练习曲。
+- **曲库**　内置 90 首中国音乐学院《钢琴》精品教材考级曲目（一级～十级），按级别、规定 A 组、规定 B 组和自选曲目浏览。另有 4 首入门练习曲。
 - **看谱与示范**　谱面高亮当前小节，用竖线标记当前音符。点击底部进度条可跳到指定小节。示范可调速，并可显示键盘和曲谱中已有的指法。
 - **跟谱练习**　打开曲目默认使用双手模式，曲谱加载后自动开启麦克风识别。可切换左手、右手或双手，也可在练习设置中选择 MIDI 键盘。
 - **本地识别**　麦克风音频在设备上处理。识别到当前位置所需的音符后，谱面自动前进。
@@ -58,6 +58,44 @@ swift Scripts/image-to-musicxml.swift "第1页.png" "第2页.png" \
 
 图片识别的结果需要对照原谱检查音高、节奏和指法，尤其是和弦、跨谱表换手和拍号。
 
+
+## 从琴谱页下载图片
+
+考级曲目的线上谱面在琴谱123。传入曲目页地址或页码，脚本只保存正文里的谱面图，并按页面顺序命名：
+
+```bash
+python3 Scripts/fetch-score-pages.py \
+  -o "谱面/598170" \
+  https://www.qinpu123.com/qiyue/gangqin/598170.html
+```
+
+也可以只写页码 `598170`。一次传入多首时，`-o` 是总目录，每首放在以页码命名的子目录里。已经下好的完整图片会跳过，`--force` 再下一次。
+
+下载后按脚本列出的顺序，把 `page-01.png` 等传给下面的离线转谱命令。
+
+## 用离线模型转换曲谱
+
+不安装 Audiveris 时，可以用 App 自带的离线识谱模型。脚本会在缺少 Mac 版识别库时自动编译。模型本身仍用准备脚本下载：
+
+```bash
+bash Scripts/prepare-offline-recognition.sh
+```
+
+按阅读顺序传入同一首曲子的图片。需要本机的 Python 3 和 Pillow。
+
+```bash
+python3 Scripts/offline-to-musicxml.py \
+  --title "吉格" \
+  --source "https://www.qinpu123.com/qiyue/gangqin/598170.html" \
+  --bundle-id ccm-7-a2 \
+  -o "考级曲谱 MusicXML/7级/规定 A2 吉格.musicxml" \
+  "第1页.png" "第2页.png"
+```
+
+`--bundle-id` 会把同一份 MusicXML 写入 `PianoCompanion/ExamScores/Transcribed/`，重新构建后曲库可以直接打开。超过 6 页会自动分段识别再接起来。模型若把一个钢琴系统拆成额外声部，会并回双行谱表。
+
+结果仍需对照原谱复核音高、时值、指法和换手。
+
 ## 项目结构
 
 | 路径 | 内容 |
@@ -82,4 +120,4 @@ swiftc -O PianoCompanion/{PitchDetector,ScoreFollower}.swift Tests/ScoreFollower
 
 ## 曲谱来源
 
-考级曲库按中国青年出版社 2019 年《钢琴（一级～六级）》精品教材编排，ISBN `9787515356921`。内置谱面包含公开版本和从图片转录的版本。各曲谱的出处与许可详见 [曲谱来源](PianoCompanion/ExamScores/SOURCES.txt)。Verovio 的许可文本见 [COPYING](PianoCompanion/ScoreWeb/COPYING) 和 [COPYING.LESSER](PianoCompanion/ScoreWeb/COPYING.LESSER)。
+考级曲库按中国青年出版社 2019 年精品教材编排：一级～六级为《钢琴（一级～六级）》，ISBN `9787515356921`；七级～十级为《钢琴（七级～十级）》，ISBN `9787515357195`。一级至十级都有内置谱面。七级至十级由 App 自带的离线识谱模型根据在线图片谱转换，仍需对照原谱复核音高、时值和指法。各曲谱的出处与许可详见 [曲谱来源](PianoCompanion/ExamScores/SOURCES.txt)。Verovio 的许可文本见 [COPYING](PianoCompanion/ScoreWeb/COPYING) 和 [COPYING.LESSER](PianoCompanion/ScoreWeb/COPYING.LESSER)。
