@@ -23,6 +23,7 @@ struct PitchDetectorChecks {
     }
 
     static func main() {
+        var failures = 0
         for rate in [44_100.0, 48_000.0] {
             let chord = [48, 55, 64, 67].map { Note(pitch: $0, start: 0.1) }
             expect(chord, rate: rate, [48, 55, 64, 67], maximumSpread: 0.35)
@@ -32,6 +33,14 @@ struct PitchDetectorChecks {
                     Note(pitch: 64, start: 0.41)], rate: rate, [60, 64])
             expect([Note(pitch: 60, start: 0.1, duration: 0.2),
                     Note(pitch: 60, start: 0.55)], rate: rate, [60, 60])
+            // The fast path must not convert a held key into timed repeats.
+            expect([Note(pitch: 62, start: 0, duration: 0.95)], rate: rate, [62],
+                   targets: [[62], [62], [62]])
+            expect([Note(pitch: 60, start: 0, duration: 0.10),
+                    Note(pitch: 64, start: 0.52, duration: 0.24)],
+                   rate: rate, [60, 64], targets: [[60], [64]], notBefore: [64: 0.52])
+            expect([60, 62, 67].map { Note(pitch: $0, start: 0, duration: 0.8) },
+                   rate: rate, [60, 62, 67], targets: [[60, 62, 67]], maximumSpread: 0.35)
             expect([], rate: rate, [])
 
             // Opening of the Gigue: short bass notes with a strong second partial.
@@ -60,8 +69,64 @@ struct PitchDetectorChecks {
                     Note(pitch: 45, start: 0.5, duration: 0.15)],
                    rate: rate, [45, 64], targets: [[45]], notBefore: [45: 0.5])
             checkSeek(rate: rate)
+            failures += checkRuns(rate: rate)
         }
+        if failures > 0 { print("Failed \(failures) fast runs"); exit(1) }
         print("Pitch detector checks passed")
+    }
+
+    private static func checkRuns(rate: Double) -> Int {
+        let runs = [
+            Array(repeating: 62, count: 16),
+            Array(repeating: 60, count: 16),
+            Array(repeating: 67, count: 16),
+            Array(repeating: 69, count: 16),
+            (0..<16).map { $0.isMultiple(of: 2) ? 62 : 60 },
+            (0..<16).map { $0.isMultiple(of: 2) ? 75 : 74 },
+            [43, 45, 47, 48, 50, 52, 53, 55, 57, 55, 53, 52, 50, 48, 47, 45],
+            [60, 62, 64, 65, 67, 69, 71, 72, 74, 72, 71, 69, 67, 65, 64, 62]
+        ]
+        var failures = 0
+        var delays: [Double] = []
+        for bpm in stride(from: 120, through: 180, by: 10) {
+            let step = 15 / Double(bpm)
+            for run in runs {
+                let notes = run.enumerated().map {
+                    Note(pitch: $0.element, start: 0.1 + Double($0.offset) * step, duration: 1.5 * step)
+                }
+                let detector = PitchDetector(sampleRate: rate)!
+                var index = 0
+                var events: [String] = []
+                var valid = true
+                detector.onNotes = { [weak detector] pitches in
+                    guard let time = detector?.audioTime else { return }
+                    events.append("\(pitches.sorted())@\(Int(time * 1000))")
+                    guard index < notes.count, pitches == [notes[index].pitch],
+                          time >= notes[index].start, time < notes[index].start + 0.15 else {
+                        valid = false
+                        return
+                    }
+                    delays.append(time - notes[index].start)
+                    index += 1
+                }
+                for start in stride(from: 0, to: Int((notes.last!.start + 0.55) * rate), by: 1024) {
+                    detector.setTarget([run[min(index, run.count - 1)]])
+                    let buffer = (start..<start + 1024).map { frame in
+                        Float(notes.reduce(0) { $0 + $1.sample(at: Double(frame) / rate) })
+                    }
+                    buffer.withUnsafeBufferPointer(detector.consume)
+                }
+                if !valid || index != run.count {
+                    failures += 1
+                    print("Failed \(Int(rate)) Hz \(bpm) BPM \(run.prefix(2)): \(events.joined(separator: " "))")
+                }
+            }
+        }
+        if failures == 0 {
+            delays.sort()
+            print("\(Int(rate)) Hz, \(delays.count) attacks, detector delay (ms): median \(Int(delays[delays.count / 2] * 1000)), p95 \(Int(delays[delays.count * 95 / 100] * 1000)), max \(Int(delays.last! * 1000))")
+        }
+        return failures
     }
 
     private static func checkSeek(rate: Double) {

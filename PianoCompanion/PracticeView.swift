@@ -213,11 +213,20 @@ struct PracticeView: View {
                         }
                     }
                 }
+                if practice.input == .microphone {
+                    Section("麦克风跟谱") {
+                        Picker("跟谱方式", selection: $practice.adaptiveFollowing) {
+                            Text("智能跟谱").tag(true)
+                            Text("严格逐音").tag(false)
+                        }
+                        .pickerStyle(.inline)
+                    }
+                }
                 Toggle("显示指法", isOn: $practice.showFingers)
             } label: {
                 Image(systemName: "ellipsis.circle").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("速度、指法与输入设备")
+            .accessibilityLabel("速度、指法、跟谱与输入设备")
             .accessibilityIdentifier("practiceSettings")
             control(practice.isPlaying ? "pause.fill" : "play.fill", label: practice.isPlaying ? "暂停示范" : "播放示范") {
                 if !practice.isPlaying { showKeyboard = true }
@@ -239,7 +248,7 @@ struct PracticeView: View {
     private var feedback: some View {
         let content: (String, String, Color)
         if practice.finished {
-            content = ("checkmark.circle.fill", practice.feedback == .correct ? "练习完成" : "示范结束", Studio.accent)
+            content = ("checkmark.circle.fill", practice.feedback == nil ? "示范结束" : "练习完成", Studio.accent)
         } else if practice.startingInput {
             content = ("mic", practice.isListening ? "麦克风准备中" : "等待麦克风权限", Studio.muted)
         } else if practice.isPlaying {
@@ -249,6 +258,7 @@ struct PracticeView: View {
             case .wrong(let pitch): content = ("exclamationmark.circle", "听到 \(pitchName(pitch))，再试一次", .red.opacity(0.84))
             case .partial(let count, let total): content = ("circle.lefthalf.filled", "已识别 \(count) / \(total) 个音", Studio.accent)
             case .correct: content = ("checkmark.circle.fill", "正确，继续下一个音", Studio.accent)
+            case .recovered: content = ("forward.end", "跳过一处，已跟上", Studio.amber)
             case nil:
                 if practice.input == .midi && practice.midiSources == 0 {
                     content = ("pianokeys", "等待 MIDI 键盘连接", Studio.muted)

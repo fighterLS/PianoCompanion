@@ -8,6 +8,7 @@
 - **看谱与示范**　谱面高亮当前小节，用竖线标记当前音符。点击底部进度条可跳到指定小节。示范可调速，并可显示键盘和曲谱中已有的指法。
 - **跟谱练习**　打开曲目默认使用双手模式，曲谱加载后自动开启麦克风识别。可切换左手、右手或双手，也可在练习设置中选择 MIDI 键盘。
 - **本地识别**　麦克风音频在设备上处理。识别到当前位置所需的音符后，谱面自动前进。
+- **跟谱方式**　在练习控制的「…」菜单中切换。麦克风默认使用「智能跟谱」：连续弹奏时，若漏掉一个位置，后续两个不同的音或和弦连续匹配后可重新跟上。「严格逐音」会等到当前位置弹对才前进。MIDI 始终逐音匹配。
 
 ## 运行项目
 
@@ -70,11 +71,13 @@ swift Scripts/image-to-musicxml.swift "第1页.png" "第2页.png" \
 
 ## 音高检测测试
 
-在项目根目录运行以下命令，检查单音、和弦、重复音和静音识别。
+在项目根目录运行以下命令，检查单音、和弦、重复音、静音识别和跟谱恢复。合成音测试覆盖 44.1 / 48 kHz、120～180 BPM 的十六分音符，以及强弱交替、不同余音长度和大缓冲区的严格跟谱。
 
 ```bash
 swiftc -O PianoCompanion/PitchDetector.swift Tests/PitchDetectorChecks.swift -o /tmp/pitch-check
 /tmp/pitch-check
+swiftc -O PianoCompanion/{PitchDetector,ScoreFollower}.swift Tests/ScoreFollowerChecks.swift -o /tmp/follow-check
+/tmp/follow-check
 ```
 
 ## 曲谱来源

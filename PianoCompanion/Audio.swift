@@ -4,37 +4,55 @@ import os
 
 @MainActor
 final class MicrophoneInput {
-    private struct Target {
-        var pitches: Set<Int>
+    private struct Session {
+        var follower: ScoreFollower
         var revision = 0
+        var pending: ScoreFollower.Update?
     }
 
     private let engine = AVAudioEngine()
-    private var target: OSAllocatedUnfairLock<Target>?
+    private var session: OSAllocatedUnfairLock<Session>?
 
-    func start(expected: Set<Int>, onReady: @escaping () -> Void, onNotes: @escaping (Set<Int>) -> Void) throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement)
-        try session.setActive(true)
+    func start(follower: ScoreFollower, onReady: @escaping () -> Void,
+               onUpdate: @escaping (ScoreFollower.Update) -> Void) throws {
+        let audio = AVAudioSession.sharedInstance()
+        try audio.setCategory(.record, mode: .measurement)
+        try? audio.setPreferredIOBufferDuration(0.008)
+        try audio.setActive(true)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0,
               let detector = PitchDetector(sampleRate: format.sampleRate) else { throw AudioError.noInput }
-        // Snapshot the score once per buffer; FFT and history stay on the tap thread.
-        let target = OSAllocatedUnfairLock(initialState: Target(pitches: expected))
-        self.target = target
+        let session = OSAllocatedUnfairLock(initialState: Session(follower: follower))
+        self.session = session
         detector.onReady = { DispatchQueue.main.async { onReady() } }
         detector.onNotes = { [weak detector] pitches in
-            let revision = detector?.revision
+            guard let detector else { return }
+            // Match every attack in audio order, even within one large tap.
+            // Coalesce UI work only; the next target never waits for WebKit.
+            let revision = detector.revision
+            let schedule = session.withLock { state in
+                guard state.revision == revision,
+                      let update = state.follower.accept(pitches, at: detector.audioTime) else { return false }
+                detector.setTarget(state.follower.expected, revision: revision)
+                let schedule = state.pending == nil
+                state.pending = update
+                return schedule
+            }
+            guard schedule else { return }
             DispatchQueue.main.async {
-                guard target.withLock({ $0.revision }) == revision else { return }
-                onNotes(pitches)
+                let update = session.withLock { state -> ScoreFollower.Update? in
+                    guard state.revision == revision else { return nil }
+                    defer { state.pending = nil }
+                    return state.pending
+                }
+                if let update { onUpdate(update) }
             }
         }
-        input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
+        input.installTap(onBus: 0, bufferSize: 512, format: format) { buffer, _ in
             guard let channel = buffer.floatChannelData?.pointee else { return }
-            let snapshot = target.withLock { $0 }
-            detector.setTarget(snapshot.pitches, revision: snapshot.revision)
+            let (pitches, revision) = session.withLock { ($0.follower.expected, $0.revision) }
+            detector.setTarget(pitches, revision: revision)
             detector.consume(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
         }
         do {
@@ -45,19 +63,20 @@ final class MicrophoneInput {
         }
     }
 
-    func setTarget(_ pitches: Set<Int>, reset: Bool = false) {
-        target?.withLock {
-            $0.pitches = pitches
-            if reset { $0.revision += 1 }
+    func reset(_ follower: ScoreFollower) {
+        session?.withLock {
+            $0.follower = follower
+            $0.pending = nil
+            $0.revision += 1
         }
     }
 
     func stop() {
-        if target != nil {
+        if session != nil {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
             engine.reset()
-            target = nil
+            session = nil
         }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

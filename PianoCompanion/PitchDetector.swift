@@ -5,6 +5,8 @@ final class PitchDetector {
     private static let window = 6144
     private static let fftSize = 32768
     private static let log2Size: vDSP_Length = 15
+    private static let shortFFT = 8192
+    private static let shortLog2: vDSP_Length = 13
     private static let firstPitch = 21
     private static let pitchCount = 88
     private static let harmonicLimits: [Float] = [
@@ -14,6 +16,36 @@ final class PitchDetector {
     private struct PitchBin {
         let center: Float
         let bins: ClosedRange<Int>
+    }
+
+    private struct Attack {
+        var previous = SIMD3<Float>.zero
+        var trough = SIMD3<Float>.zero
+        var frames = 0
+        var last = -100
+        var rise = -100
+
+        // A re-strike changes the balance of the partials even when the old
+        // fundamental hasn't decayed (or cancels the new one in opposite phase).
+        mutating func update(_ levels: SIMD3<Float>, valid: Bool, tick: Int, target: Bool) -> Bool {
+            defer { previous = levels }
+            if tick - last <= 5 {
+                trough = levels
+                frames = 0
+                return false
+            }
+            trough = pointwiseMin(trough, levels)
+            // A nearby new key can modulate the previous key's tail. Require a
+            // stronger rise before re-reporting a key the score has left.
+            let rising = levels - trough * (target ? 1.25 : 1.5)
+            let scale = max(1, levels.max() * (target ? 0.032 : 0.06))
+            let attack = pointwiseMin(rising, (levels - previous) * 5).max() > scale
+            if attack { rise = tick }
+            frames = valid && tick - rise <= 5 ? frames + 1 : 0
+            guard frames >= (target ? 2 : 3) else { return false }
+            last = tick
+            return true
+        }
     }
 
     private struct NoteState {
@@ -59,6 +91,15 @@ final class PitchDetector {
     private let hop: Int
     private let pitches: [PitchBin?]
     private let taper: [Float]
+    private let shortTaper: [Float]
+    private let shortBins: [PitchBin?]
+    private var attacks = [Attack](repeating: Attack(), count: pitchCount)
+    private var lastTargetAttack = -100
+    private var tick = 0
+    private var subframe = 0
+    private var pending = Set<Int>()
+    private(set) var audioTime: TimeInterval = 0
+    private let secondsPerHop: TimeInterval
     private var samples = [Float](repeating: 0, count: window)
     private var real = [Float](repeating: 0, count: fftSize / 2)
     private var imaginary = [Float](repeating: 0, count: fftSize / 2)
@@ -83,18 +124,25 @@ final class PitchDetector {
         self.fft = fft
         stride = max(1, Int((sampleRate / 24_000).rounded()))
         let rate = sampleRate / Double(stride)
-        hop = max(1, Int(rate * 0.032))
+        hop = max(1, Int((rate * 0.008).rounded()))
+        secondsPerHop = Double(hop) / rate
         taper = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized,
                             count: Self.window, isHalfWindow: false)
+        shortTaper = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized,
+                                 count: 8 * hop, isHalfWindow: false)
         let tuningTolerance = pow(2.0, 0.38 / 12)
-        pitches = (Self.firstPitch..<(Self.firstPitch + Self.pitchCount)).map { pitch in
-            let fundamental = 440 * pow(2, Double(pitch - 69) / 12)
-            let center = fundamental * Double(Self.fftSize) / rate
-            guard center <= Double(Self.fftSize / 2 - 2) else { return nil }
-            let low = max(1, Int((center / tuningTolerance).rounded()))
-            let high = min(Self.fftSize / 2 - 2, Int((center * tuningTolerance).rounded()))
-            return PitchBin(center: Float(center), bins: low...high)
+        func bins(_ size: Int) -> [PitchBin?] {
+            (Self.firstPitch..<(Self.firstPitch + Self.pitchCount)).map { pitch in
+                let fundamental = 440 * pow(2, Double(pitch - 69) / 12)
+                let center = fundamental * Double(size) / rate
+                guard center <= Double(size / 2 - 2) else { return nil }
+                let low = max(1, Int((center / tuningTolerance).rounded()))
+                let high = min(size / 2 - 2, Int((center * tuningTolerance).rounded()))
+                return PitchBin(center: Float(center), bins: low...high)
+            }
         }
+        pitches = bins(Self.fftSize)
+        shortBins = bins(Self.shortFFT)
     }
 
     deinit { vDSP_destroy_fftsetup(fft) }
@@ -107,6 +155,7 @@ final class PitchDetector {
         clearHistory()
         index = 0
         advance = 0
+        subframe = 0
         batch = 0
         sum = 0
         power = 0
@@ -116,6 +165,9 @@ final class PitchDetector {
     private func clearHistory() {
         samples.withUnsafeMutableBufferPointer { $0.update(repeating: 0) }
         states.withUnsafeMutableBufferPointer { $0.update(repeating: NoteState()) }
+        attacks.withUnsafeMutableBufferPointer { $0.update(repeating: Attack()) }
+        lastTargetAttack = -100
+        pending.removeAll(keepingCapacity: true)
     }
 
     func consume(_ buffer: UnsafeBufferPointer<Float>) {
@@ -131,9 +183,96 @@ final class PitchDetector {
             index = (index + 1) % Self.window
             advance += 1
             if advance == hop {
-                inspect(level: sqrt(power / Float(hop)))
-                power = 0
+                tick += 1
+                audioTime = Double(tick) * secondsPerHop
+                subframe += 1
+                if power > Float(hop) * 0.0035 * 0.0035 || quiet < 3 { inspectAttack() }
+                if subframe == 4 {
+                    inspect(level: sqrt(power / Float(4 * hop)))
+                    subframe = 0
+                    power = 0
+                }
+                if startupFrames >= 2, !pending.isEmpty {
+                    onNotes?(pending)
+                    pending.removeAll(keepingCapacity: true)
+                }
                 advance = 0
+            }
+        }
+    }
+
+    // Both windows share the sample ring, FFT setup and scratch storage.
+    private func transform(_ window: [Float], log2: vDSP_Length) -> Float {
+        let count = 1 << (Int(log2) - 1)
+        let start = index + Self.window - window.count
+        for pair in 0..<(window.count / 2) {
+            let offset = 2 * pair
+            real[pair] = samples[(start + offset) % Self.window] * window[offset]
+            imaginary[pair] = samples[(start + offset + 1) % Self.window] * window[offset + 1]
+        }
+        real.withUnsafeMutableBufferPointer { real in
+            imaginary.withUnsafeMutableBufferPointer { imaginary in
+                let used = window.count / 2
+                real.baseAddress!.advanced(by: used).update(repeating: 0, count: count - used)
+                imaginary.baseAddress!.advanced(by: used).update(repeating: 0, count: count - used)
+                var split = DSPSplitComplex(realp: real.baseAddress!, imagp: imaginary.baseAddress!)
+                vDSP_fft_zrip(fft, &split, 1, log2, FFTDirection(FFT_FORWARD))
+                imaginary[0] = 0
+                real[0] = 0
+                vDSP_zvabs(&split, 1, &spectrum, 1, vDSP_Length(count))
+            }
+        }
+        return vDSP.maximum(spectrum.prefix(count))
+    }
+
+    private func inspectAttack() {
+        let loudest = transform(shortTaper, log2: Self.shortLog2)
+        guard loudest >= 4 else { return }
+        for i in shortBins.indices {
+            guard let bin = shortBins[i] else { continue }
+            let pitch = i + Self.firstPitch
+            let amplitude = peak(near: bin)
+            strengths[i] = amplitude
+            let target = expected.contains(pitch)
+            // A short window cannot separate neighbouring bass fundamentals
+            // reliably. Use it only with a score target and a tuned partial.
+            guard pitch >= 40 else { continue }
+            let center = Int(bin.center.rounded())
+            let levels = SIMD3(spectrum[center],
+                               2 * center < Self.shortFFT / 2 ? spectrum[2 * center] : 0,
+                               3 * center < Self.shortFFT / 2 ? spectrum[3 * center] : 0)
+            let lower = strengths[i - 12]
+            let octave = lower >= max(3, loudest * 0.08) &&
+                !(expected.contains(pitch) && expected.contains(pitch - 12))
+            let threshold = max(4, loudest * 0.30)
+            var valid = false
+            let age = tick - attacks[i].last
+            let residual = !target && !expected.isEmpty && age <= 36 && attacks[i].trough.x > levels.x * 0.15
+            if !octave && levels.x >= threshold && !residual && (target || pitch >= 52) {
+                let second = hasPartial(i + 12, loudest: loudest, bins: shortBins)
+                let third = hasPartial(i + 19, loudest: loudest, bins: shortBins)
+                // When bass peaks overlap, two independently resolved partials
+                // can confirm a strong but displaced fundamental.
+                valid = (amplitude >= threshold && (second || third)) ||
+                    (target && pitch <= 60 && age > 16 && second && third)
+                // During a trill, leakage from the other key can raise this
+                // fundamental while both upper partials are still fading.
+                if target && age <= 32 && lastTargetAttack > attacks[i].last {
+                    let floor = attacks[i].trough
+                    valid = valid && (levels.y > floor.y * 1.25 + 1 || levels.z > floor.z * 1.25 + 1)
+                }
+            }
+            if !valid && target && !octave && (8...20).contains(age) {
+                // Destructive interference can briefly erase a repeated
+                // fundamental. Require its rebound AND a growing, tuned octave.
+                let trough = attacks[i].trough
+                valid = levels.x > max(4, loudest * 0.18, trough.x * 2) &&
+                    levels.y > max(loudest * 0.75, trough.y * 1.15) &&
+                    hasPartial(i + 12, loudest: loudest, bins: shortBins)
+            }
+            if attacks[i].update(levels, valid: valid, tick: tick, target: target) {
+                if target { lastTargetAttack = tick }
+                pending.insert(pitch)
             }
         }
     }
@@ -152,31 +291,12 @@ final class PitchDetector {
         } else {
             quiet = 0
         }
-        for pair in 0..<(Self.window / 2) {
-            let offset = pair * 2
-            real[pair] = samples[(index + offset) % Self.window] * taper[offset]
-            imaginary[pair] = samples[(index + offset + 1) % Self.window] * taper[offset + 1]
-        }
-        for pair in (Self.window / 2)..<real.count {
-            real[pair] = 0
-            imaginary[pair] = 0
-        }
-        real.withUnsafeMutableBufferPointer { real in
-            imaginary.withUnsafeMutableBufferPointer { imaginary in
-                var split = DSPSplitComplex(realp: real.baseAddress!, imagp: imaginary.baseAddress!)
-                vDSP_fft_zrip(fft, &split, 1, Self.log2Size, FFTDirection(FFT_FORWARD))
-                imaginary[0] = 0
-                real[0] = 0
-                vDSP_zvabs(&split, 1, &spectrum, 1, vDSP_Length(spectrum.count))
-            }
-        }
-        let loudest = vDSP.maximum(spectrum)
-        var strikes = Set<Int>()
+        let loudest = transform(taper, log2: Self.log2Size)
         for note in pitches.indices {
             guard let bin = pitches[note] else { continue }
             let pitch = Self.firstPitch + note
             let target = expected.contains(pitch)
-            let second = target && hasPartial(note + 12, loudest: loudest)
+            let second = target && hasPartial(note + 12, loudest: loudest, bins: pitches)
             // The third harmonic alone can be a sustained fifth in the other hand.
             // Only a clear octave supports lowering the bass threshold.
             let normalThreshold: Float = pitch >= 82 ? 0.19 : 0.10
@@ -184,7 +304,7 @@ final class PitchDetector {
             let strength = estimate(note, threshold: threshold)
             strengths[note] = strength
             let energy = spectrum[Int(bin.center.rounded())]
-            let confident = target && strength >= loudest * 0.20 && (second || hasPartial(note + 19, loudest: loudest))
+            let confident = target && strength >= loudest * 0.20 && (second || hasPartial(note + 19, loudest: loudest, bins: pitches))
             let frames = confident ? 2 : (pitch < 52 ? 4 : 3)
             let strike = states[note].update(strength, energy: energy, confirmationFrames: frames)
             // Consume the co-attacking octave before the score advances. Preserve
@@ -194,16 +314,26 @@ final class PitchDetector {
                expected.contains(pitch - 12) != target {
                 states[note].reported = true
             } else if strike {
-                strikes.insert(pitch)
+                // Fast notes leave delayed neighbouring peaks in the long FFT.
+                let radius = target || pitch >= 52 ? 2 : 4
+                let nearby = max(0, note - radius)...min(note + radius, Self.pitchCount - 1)
+                let trailingOctave = !expected.isEmpty && !target && note >= 12 && tick - attacks[note - 12].last < 36
+                let duplicate = nearby.contains { other in
+                    let chordTone = target && other != note && expected.contains(Self.firstPitch + other)
+                    return !chordTone && tick - attacks[other].last < 30
+                }
+                let weakTail = !target && tick - lastTargetAttack < 30 && strength < loudest * 0.18
+                if !trailingOctave && !duplicate && !weakTail {
+                    pending.insert(pitch)
+                }
             }
         }
-        if !strikes.isEmpty { onNotes?(strikes) }
     }
 
     // A partial can support a weak fundamental, but never replace it. The third
     // harmonic lies about two cents above the equal-tempered twelfth.
-    private func hasPartial(_ note: Int, loudest: Float) -> Bool {
-        guard note < pitches.count, let bin = pitches[note] else { return false }
+    private func hasPartial(_ note: Int, loudest: Float, bins: [PitchBin?]) -> Bool {
+        guard note < bins.count, let bin = bins[note] else { return false }
         return peak(near: bin) >= max(4, loudest * 0.08)
     }
 

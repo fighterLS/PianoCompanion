@@ -8,15 +8,14 @@ final class Practice: ObservableObject {
         case midi = "MIDI 键盘"
     }
 
-    enum Feedback: Equatable {
-        case correct
-        case partial(Int, Int)
-        case wrong(Int)
-    }
-
     @Published private(set) var mode: HandMode = .both
     @Published var speed = 0.75
     @Published var showFingers = true
+    @Published var adaptiveFollowing = true {
+        didSet {
+            if isListening, oldValue != adaptiveFollowing, input == .microphone { clearInput() }
+        }
+    }
     @Published private(set) var input: Input = .microphone
     @Published private(set) var moments: [ScoreMoment] = []
     @Published private(set) var measures: [Int] = []
@@ -26,21 +25,24 @@ final class Practice: ObservableObject {
     @Published private(set) var startingInput = false
     @Published private(set) var midiSources = 0
     @Published private(set) var finished = false
-    @Published private(set) var feedback: Feedback?
+    @Published private(set) var feedback: ScoreFollower.Feedback?
     @Published private(set) var microphoneDenied = false
     @Published var error: String?
 
     private var score: ScoreData?
     private var generation = UUID()
     private var playback: Task<Void, Never>?
-    private var matchedPitches = Set<Int>()
-    private var chordStart: TimeInterval?
+    private var targets: [Set<Int>] = []
+    private var midiFollower: ScoreFollower?
     private var piano: PianoOutput?
     private lazy var microphone = MicrophoneInput()
     private lazy var midi = MIDIInput()
 
     var current: ScoreMoment? { moments.indices.contains(position) ? moments[position] : nil }
-    private var targetPitches: Set<Int> { Set(current?.notes.map(\.pitch) ?? []) }
+    private var follower: ScoreFollower {
+        ScoreFollower(targets: targets, position: position,
+                      mode: input == .midi ? .midi : (adaptiveFollowing ? .adaptive : .strict))
+    }
     var measure: Int { current?.measure ?? 1 }
     var progress: Double {
         guard !moments.isEmpty else { return 0 }
@@ -136,9 +138,13 @@ final class Practice: ObservableObject {
         generation = token
         if input == .midi {
             isListening = true
+            midiFollower = follower
             do {
-                try midi.start(onPitch: { [weak self] pitch in self?.accept([pitch], token: token) },
-                               onSources: { [weak self] count in self?.midiSources = count })
+                try midi.start(onPitch: { [weak self] pitch in
+                    guard let self, generation == token,
+                          let update = midiFollower?.accept([pitch], at: ProcessInfo.processInfo.systemUptime) else { return }
+                    apply(update, token: token)
+                }, onSources: { [weak self] count in self?.midiSources = count })
             } catch {
                 stopListening()
                 self.error = "无法启动 MIDI 输入，请重新连接键盘后再试。"
@@ -155,10 +161,10 @@ final class Practice: ObservableObject {
                     return
                 }
                 do {
-                    try microphone.start(expected: targetPitches, onReady: { [weak self] in
+                    try microphone.start(follower: follower, onReady: { [weak self] in
                         guard let self, generation == token else { return }
                         startingInput = false
-                    }, onNotes: { [weak self] pitches in self?.accept(pitches, token: token) })
+                    }, onUpdate: { [weak self] update in self?.apply(update, token: token) })
                     isListening = true
                 } catch {
                     startingInput = false
@@ -192,40 +198,15 @@ final class Practice: ObservableObject {
         stopListening()
     }
 
-    private func accept(_ pitches: Set<Int>, token: UUID) {
+    private func apply(_ update: ScoreFollower.Update, token: UUID) {
         guard generation == token, isListening, current != nil else { return }
-        let expected = targetPitches
-        let now = ProcessInfo.processInfo.systemUptime
-        if let chordStart, now - chordStart > 0.35 {
-            matchedPitches.removeAll()
-            self.chordStart = nil
-        }
-        let matching = pitches.intersection(expected)
-        // A microphone batch can include residual overtones along with real keys.
-        if matching.isEmpty || input == .midi && matching != pitches {
-            if input == .midi {
-                matchedPitches.removeAll()
-                chordStart = nil
-            }
-            if let pitch = pitches.subtracting(expected).min() { feedback = .wrong(pitch) }
-            return
-        }
-        if chordStart == nil { chordStart = now }
-        matchedPitches.formUnion(matching)
-        guard matchedPitches == expected else {
-            feedback = .partial(matchedPitches.count, expected.count)
-            return
-        }
-        matchedPitches.removeAll()
-        chordStart = nil
-        if position + 1 == moments.count {
+        let next = min(update.position, moments.count - 1)
+        if position != next { position = next }
+        if update.position == moments.count {
             stopListening()
             finished = true
-        } else {
-            position += 1
-            if input == .microphone { microphone.setTarget(targetPitches) }
         }
-        feedback = .correct
+        feedback = update.feedback
     }
 
     private func preparePiano() throws -> PianoOutput {
@@ -254,10 +235,9 @@ final class Practice: ObservableObject {
     }
 
     private func clearInput() {
-        matchedPitches.removeAll()
-        chordStart = nil
         feedback = nil
-        if isListening, input == .microphone { microphone.setTarget(targetPitches, reset: true) }
+        midiFollower = isListening && input == .midi ? follower : nil
+        if isListening, input == .microphone { microphone.reset(follower) }
     }
 
     private func rebuild(at time: Double?) {
@@ -265,6 +245,7 @@ final class Practice: ObservableObject {
             let notes = moment.notes.filter { mode.includes($0.hand) }
             return notes.isEmpty ? nil : ScoreMoment(time: moment.time, measure: moment.measure, notes: notes)
         } ?? []
+        targets = moments.map { Set($0.notes.map(\.pitch)) }
         position = time.flatMap { time in moments.firstIndex(where: { $0.time >= time }) }
             ?? (time == nil ? 0 : max(0, moments.count - 1))
         finished = false
