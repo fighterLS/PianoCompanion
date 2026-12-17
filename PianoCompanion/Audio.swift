@@ -143,7 +143,7 @@ final class MIDIInput {
 @MainActor
 final class PianoOutput {
     private let engine = AVAudioEngine()
-    private let format = AVAudioFormat(standardFormatWithSampleRate: 22_050, channels: 1)!
+    private let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
     private let players = (0..<16).map { _ in AVAudioPlayerNode() }
     private var nextPlayer = 0
     private var soundCache: [Int: AVAudioPCMBuffer] = [:]
@@ -198,19 +198,44 @@ final class PianoOutput {
               let samples = sound.floatChannelData?.pointee else { return nil }
         sound.frameLength = length
         let fundamental = 440 * pow(2, Double(pitch - 69) / 12)
-        let partials: [(weight: Double, angle: Double)] = [1.0, 0.37, 0.17, 0.08, 0.03].enumerated().compactMap { i, weight in
-            let frequency = fundamental * Double(i + 1) * sqrt(1 + 0.00025 * Double(i * i))
-            return frequency < rate / 2 ? (weight, 2 * .pi * frequency / rate) : nil
+        // Low notes need more partials to reach the same brightness; high notes roll off sooner.
+        let rolloff = pitch < 52 ? 0.74 : pitch < 76 ? 0.55 : 0.7
+        let maxPartials = pitch < 48 ? 64 : pitch < 60 ? 40 : 22
+        let ceiling = min(rate * 0.45, pitch < 60 ? 6_500 : 10_000)
+        var partials: [(weight: Double, damp: Double, sinStep: Double, cosStep: Double)] = []
+        for index in 0..<maxPartials {
+            let frequency = fundamental * Double(index + 1) * sqrt(1 + 0.00028 * Double(index * index))
+            if frequency >= ceiling { break }
+            let decay = Double(index) * 1.15 + Double(index * index) * 0.04
+            let angle = 2 * .pi * frequency / rate
+            partials.append((pow(Double(index + 1), -rolloff), exp(-decay / rate), sin(angle), cos(angle)))
         }
+        var oscillators = partials.map { _ in (sine: 0.0, cosine: 1.0, level: 1.0) }
+        let bodyStep = exp(-2.1 / rate)
+        var body = 1.0
+        var noiseLow = 0.0
+        var noiseState = UInt32(1_664_525 &+ pitch &* 1_013_904_223)
         for frame in 0..<Int(length) {
             let time = Double(frame) / rate
             let release = max(0, min(1, (duration + 0.08 - time) / 0.12))
-            let envelope = min(1, time / 0.004) * exp(-2.1 * time) * release
+            let envelope = min(1, time / 0.0012) * body * release
             var wave = 0.0
-            for (index, partial) in partials.enumerated() {
-                wave += partial.weight * sin(partial.angle * Double(frame)) * exp(-Double(index) * time * 2.8)
+            for index in partials.indices {
+                let partial = partials[index]
+                let sine = oscillators[index].sine
+                let cosine = oscillators[index].cosine
+                oscillators[index].sine = sine * partial.cosStep + cosine * partial.sinStep
+                oscillators[index].cosine = cosine * partial.cosStep - sine * partial.sinStep
+                oscillators[index].level *= partial.damp
+                wave += partial.weight * oscillators[index].sine * oscillators[index].level
             }
-            samples[frame] = Float(wave * envelope * 0.30)
+            noiseState = noiseState &* 1_664_525 &+ 1_013_904_223
+            let noise = Double(Int32(bitPattern: noiseState)) / Double(Int32.max)
+            noiseLow += (noise - noiseLow) * 0.12
+            let burst = min(1, time / 0.0008) * max(0, 1 - time / 0.016)
+            let raw = wave * envelope * 0.32 + (noise - noiseLow) * burst * 0.08
+            samples[frame] = Float(raw / (1 + 0.85 * abs(raw)))
+            body *= bodyStep
         }
         return sound
     }

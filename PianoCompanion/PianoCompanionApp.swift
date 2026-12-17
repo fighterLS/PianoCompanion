@@ -224,8 +224,7 @@ struct LibraryView: View {
                     .accessibilityAddTraits(.isHeader)
                 ForEach(ExamCatalog.entries.filter { $0.grade == grade && $0.group == group }) { entry in
                     if let piece = entry.piece(imported: store.imported) {
-                        row(entry.title, id: entry.id, symbol: "chevron.right",
-                            detail: piece.style == .exam ? ExamEntry.bundledScore(for: entry.id)?.label : nil) {
+                        row(entry.title, id: entry.id, symbol: "chevron.right", detail: nil) {
                             open(piece)
                         }
                         .contextMenu {

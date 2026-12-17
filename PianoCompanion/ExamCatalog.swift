@@ -26,14 +26,11 @@ struct ExamEntry: Identifiable {
         return nil
     }
 
-    static func bundledScore(for id: String, in bundle: Bundle = .main) -> (url: URL, label: String)? {
+    static func bundledScore(for id: String, in bundle: Bundle = .main) -> URL? {
         if let url = bundle.url(forResource: id, withExtension: "musicxml", subdirectory: "ExamScores") {
-            return (url, "公开版谱面")
+            return url
         }
-        if let url = bundle.url(forResource: id, withExtension: "musicxml", subdirectory: "ExamScores/Transcribed") {
-            return (url, "图片转谱")
-        }
-        return nil
+        return bundle.url(forResource: id, withExtension: "musicxml", subdirectory: "ExamScores/Transcribed")
     }
 
     func piece(imported: [Piece], in bundle: Bundle = .main) -> Piece? {

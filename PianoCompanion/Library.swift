@@ -60,7 +60,7 @@ extension Piece {
             guard let score = ExamEntry.bundledScore(for: id) else {
                 throw ImportError.invalid
             }
-            return try String(contentsOf: score.url, encoding: .utf8)
+            return try String(contentsOf: score, encoding: .utf8)
         }
         return BuiltInScores.xml(for: self)
     }

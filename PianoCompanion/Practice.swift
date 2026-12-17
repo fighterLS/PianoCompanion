@@ -9,7 +9,7 @@ final class Practice: ObservableObject {
     }
 
     @Published private(set) var mode: HandMode = .both
-    @Published var speed = 0.75
+    @Published var speed = 1.0
     @Published var showFingers = true
     @Published var adaptiveFollowing = true {
         didSet {
