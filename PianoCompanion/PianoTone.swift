@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 
 enum PianoTone {
@@ -15,6 +16,9 @@ enum PianoTone {
     }
 
     static func render(pitch: Int, duration: Double, rate: Double, into samples: UnsafeMutablePointer<Float>, count: Int) {
+        if playReference(pitch: pitch, duration: duration, rate: rate, into: samples, count: count) {
+            return
+        }
         let fundamental = 440 * pow(2, Double(pitch - 69) / 12)
         let maxPartials = pitch < 48 ? 40 : pitch < 60 ? 28 : 16
         let ceiling = min(rate * 0.45, pitch < 60 ? 6_200 : 9_200)
@@ -121,6 +125,90 @@ enum PianoTone {
             samples[frame] = limit(raw)
             body *= bodyStep
         }
+    }
+
+    // FluidR3 acoustic grand, one recording per key. Playback uses that waveform.
+    // Attribution lives in ReferencePiano/SOURCE.txt.
+    private static let sampleLock = NSLock()
+    private static var sampleCache: [Int: [Float]] = [:]
+    private static var sampleFolder: URL??
+
+    private static func playReference(pitch: Int, duration: Double, rate: Double,
+                                      into samples: UnsafeMutablePointer<Float>, count: Int) -> Bool {
+        guard let source = reference(pitch: pitch, rate: rate), !source.isEmpty else { return false }
+        let release = damperRate(for: pitch)
+        for frame in 0..<count {
+            let time = Double(frame) / rate
+            let damper = time < duration ? 1.0 : exp(-(time - duration) * release)
+            let raw = frame < source.count ? Double(source[frame]) * damper : 0
+            samples[frame] = limit(raw)
+        }
+        return true
+    }
+
+    private static func reference(pitch: Int, rate: Double) -> [Float]? {
+        sampleLock.lock()
+        defer { sampleLock.unlock() }
+        if let cached = sampleCache[pitch] { return cached }
+        guard let folder = referenceFolder(),
+              let decoded = decode(folder.appendingPathComponent("\(pitch).mp3"), rate: rate) else { return nil }
+        sampleCache[pitch] = decoded
+        return decoded
+    }
+
+    private static func referenceFolder() -> URL? {
+        if let sampleFolder { return sampleFolder }
+        let bundled = Bundle.main.url(forResource: "60", withExtension: "mp3", subdirectory: "ReferencePiano")
+            ?? Bundle.main.url(forResource: "60", withExtension: "mp3")
+        let besideSource = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .appendingPathComponent("ReferencePiano/60.mp3")
+        let folder = bundled?.deletingLastPathComponent()
+            ?? (FileManager.default.fileExists(atPath: besideSource.path) ? besideSource.deletingLastPathComponent() : nil)
+        sampleFolder = .some(folder)
+        return folder
+    }
+
+    private static func decode(_ url: URL, rate: Double) -> [Float]? {
+        guard let file = try? AVAudioFile(forReading: url) else { return nil }
+        let format = file.processingFormat
+        let frames = AVAudioFrameCount(file.length)
+        guard frames > 0,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
+              (try? file.read(into: buffer)) != nil,
+              let channels = buffer.floatChannelData else { return nil }
+        let count = Int(buffer.frameLength)
+        let channelCount = Int(format.channelCount)
+        var mono = [Float](repeating: 0, count: count)
+        for channel in 0..<channelCount {
+            let data = channels[channel]
+            for frame in 0..<count { mono[frame] += data[frame] }
+        }
+        let mix = 1 / Float(max(channelCount, 1))
+        for frame in 0..<count { mono[frame] *= mix }
+        if abs(format.sampleRate - rate) > 1 {
+            mono = resample(mono, from: format.sampleRate, to: rate)
+        }
+        var peak: Float = 0
+        for sample in mono { peak = max(peak, abs(sample)) }
+        guard peak > 0.0001 else { return nil }
+        let gain = 0.75 / peak
+        for index in mono.indices { mono[index] *= gain }
+        return mono
+    }
+
+    private static func resample(_ input: [Float], from sourceRate: Double, to targetRate: Double) -> [Float] {
+        let count = max(1, Int(Double(input.count) * targetRate / sourceRate))
+        var output = [Float](repeating: 0, count: count)
+        let step = sourceRate / targetRate
+        for index in 0..<count {
+            let position = Double(index) * step
+            let left = min(Int(position), input.count - 1)
+            let right = min(left + 1, input.count - 1)
+            let fraction = Float(position - Double(left))
+            output[index] = input[left] + (input[right] - input[left]) * fraction
+        }
+        return output
     }
 
     /// Copies a fully held tone and closes the damper at `duration`.

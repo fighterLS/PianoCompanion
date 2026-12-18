@@ -299,6 +299,9 @@ final class PitchDetector {
                     levels.y > max(loudest * 0.75, trough.y * 1.15) &&
                     hasPartial(i + 12, loudest: loudest, bins: shortBins)
             }
+            // A peak without this piano's partial pattern is a harmonic or the room,
+            // not another key. The score's own notes stay on the looser path.
+            if !target && !soundsLikeReference(pitch, bins: shortBins) { valid = false }
             if attacks[i].update(levels, valid: valid, tick: tick, target: target,
                                   tolerateGap: target && pitch <= 40) {
                 if target { lastTargetAttack = tick }
@@ -353,18 +356,51 @@ final class PitchDetector {
                     return !chordTone && tick - attacks[other].last < 30
                 }
                 let weakTail = !target && tick - lastTargetAttack < 30 && strength < loudest * 0.18
-                if !trailingOctave && !duplicate && !weakTail && !shadowed(pitch, bins: pitches) {
+                if !trailingOctave && !duplicate && !weakTail && !shadowed(pitch, bins: pitches),
+                   target || soundsLikeReference(pitch, bins: pitches) {
                     pending.insert(pitch)
                 }
             }
         }
     }
 
-    // A just-confirmed bass note explains its octave and twelfth. Keep a real
-    // upper key when the score is asking for it, and keep unassisted detection.
+    // Partials measured from the reference grand (C2, C4, C6 attacks).
+    // A stray peak that does not carry this shape is not a separate key.
+    private func soundsLikeReference(_ pitch: Int, bins: [PitchBin?]) -> Bool {
+        let template: [Float]
+        if pitch < 52 {
+            template = [1, 0.36, 0.15, 0.23, 0.36]
+        } else if pitch < 76 {
+            template = [1, 0.59, 0.13, 0.38, 0.36]
+        } else {
+            template = [1, 0.31, 0.15, 0.02, 0.01]
+        }
+        let intervals = [0, 12, 19, 24, 28]
+        var dot: Float = 0
+        var observedEnergy: Float = 0
+        var templateEnergy: Float = 0
+        for (weight, interval) in zip(template, intervals) {
+            let index = pitch + interval - Self.firstPitch
+            let amplitude: Float
+            if bins.indices.contains(index), let bin = bins[index] {
+                amplitude = peak(near: bin)
+            } else {
+                amplitude = 0
+            }
+            dot += amplitude * weight
+            observedEnergy += amplitude * amplitude
+            templateEnergy += weight * weight
+        }
+        let scale = sqrt(observedEnergy * templateEnergy)
+        return scale > 0 && dot / scale >= 0.55 && observedEnergy > 0
+    }
+
+    // A sounding target explains its own harmonic series. A phone mic often
+    // hears those partials louder than the fundamental, and they are not
+    // extra keys. Keep a real upper key when the score is asking for it.
     private func shadowed(_ pitch: Int, bins: [PitchBin?]) -> Bool {
         guard !expected.isEmpty, !expected.contains(pitch) else { return false }
-        for interval in [12, 19] {
+        for interval in [12, 19, 24, 28, 31] {
             let index = pitch - interval - Self.firstPitch
             guard (0..<Self.pitchCount).contains(index) else { continue }
             let age = tick - attacks[index].last
@@ -372,7 +408,8 @@ final class PitchDetector {
             guard let lowerBin = bins[index], let upperBin = bins[pitch - Self.firstPitch] else { continue }
             let fundamental = peak(near: lowerBin)
             let harmonic = peak(near: upperBin)
-            if fundamental >= max(6, harmonic * 0.5), harmonic >= 4 { return true }
+            let floor = expected.contains(pitch - interval) ? max(4, harmonic * 0.08) : max(6, harmonic * 0.5)
+            if fundamental >= floor, harmonic >= 4 { return true }
         }
         return false
     }

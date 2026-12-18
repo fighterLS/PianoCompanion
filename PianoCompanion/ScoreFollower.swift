@@ -22,6 +22,7 @@ struct ScoreFollower {
     private var matched = Set<Int>()
     private var chordStart: TimeInterval?
     private var lastMatch: TimeInterval?
+    private var released = Set<Int>()
     private var pending: (time: TimeInterval, pitches: Set<Int>)?
     private var intervals: [TimeInterval] = []
 
@@ -37,7 +38,9 @@ struct ScoreFollower {
 
     mutating func accept(_ pitches: Set<Int>, at time: TimeInterval) -> Update? {
         guard !pitches.isEmpty, targets.indices.contains(position) else { return nil }
-        if let start = chordStart, time - start > 0.35 {
+        // One chord's notes can be confirmed a few tenths apart on a real
+        // recording. Past that, a later melody note must not finish the chord.
+        if let start = chordStart, time - start > 0.50 {
             clearChord()
         }
         let target = expected
@@ -55,6 +58,9 @@ struct ScoreFollower {
                 }
             }
             guard let wrong = pitches.subtracting(target).min() else { return nil }
+            // A ringing note and its partials are not a missed key. Keep a real
+            // wrong note, including the same key played again in place of the next one.
+            if mode == .adaptive, ringing(pitches) { return nil }
             return Update(position: position, feedback: .wrong(wrong))
         }
 
@@ -123,6 +129,23 @@ struct ScoreFollower {
         return advance(by: 2, at: time, feedback: .recovered)
     }
 
+    // A neighbour of the note we expect, or a partial of one we already heard,
+    // is the same key ringing. An unplayed chord tone does not explain the
+    // next melody note just because that note is one of its harmonics.
+    private func ringing(_ pitches: Set<Int>) -> Bool {
+        let heard = released.union(matched)
+        let neighbours = expected.union(heard)
+        guard !neighbours.isEmpty else { return false }
+        let partials = [12, 19, 24, 28, 31]
+        return pitches.allSatisfy { pitch in
+            if neighbours.contains(where: { abs(pitch - $0) == 1 }) { return true }
+            return heard.contains { anchor in
+                let distance = abs(pitch - anchor)
+                return partials.contains { abs(distance - $0) <= 1 }
+            }
+        }
+    }
+
     private var steadyBeat: TimeInterval? {
         guard intervals.count >= 2 else { return nil }
         let mean = intervals.reduce(0, +) / Double(intervals.count)
@@ -145,6 +168,8 @@ struct ScoreFollower {
                 if intervals.count > 3 { intervals.removeFirst() }
             }
         }
+        let end = min(position + count, targets.count)
+        released = (position..<end).reduce(into: Set<Int>()) { $0.formUnion(targets[$1]) }
         position += count
         lastMatch = time
         clearChord()

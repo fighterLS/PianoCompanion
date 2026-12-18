@@ -1,0 +1,6 @@
+Acoustic grand piano, one recording of each key from A0 to C8.
+FluidR3_GM soundfont by Frank Wen, pre-rendered note by note in
+gleitz/midi-js-soundfonts. Creative Commons Attribution 3.0.
+https://github.com/gleitz/midi-js-soundfonts
+Playback uses these waveforms. Recognition compares incoming notes
+with the partial pattern measured from them.
