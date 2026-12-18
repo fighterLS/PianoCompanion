@@ -8,17 +8,25 @@ final class MicrophoneInput {
         var follower: ScoreFollower
         var revision = 0
         var pending: ScoreFollower.Update?
+        var ignoreUntil = Date.distantPast
     }
 
     private let engine = AVAudioEngine()
+    private let cheer = AVAudioPlayerNode()
     private var session: OSAllocatedUnfairLock<Session>?
 
     func start(follower: ScoreFollower, onReady: @escaping () -> Void,
                onUpdate: @escaping (ScoreFollower.Update) -> Void) throws {
         let audio = AVAudioSession.sharedInstance()
-        try audio.setCategory(.record, mode: .measurement)
+        try audio.setCategory(.playAndRecord, mode: .measurement, options: [.defaultToSpeaker])
         try? audio.setPreferredIOBufferDuration(0.008)
         try audio.setActive(true)
+        if cheer.engine == nil {
+            engine.attach(cheer)
+            if let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1) {
+                engine.connect(cheer, to: engine.mainMixerNode, format: format)
+            }
+        }
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0,
@@ -32,7 +40,7 @@ final class MicrophoneInput {
             // Coalesce UI work only; the next target never waits for WebKit.
             let revision = detector.revision
             let schedule = session.withLock { state in
-                guard state.revision == revision,
+                guard Date() >= state.ignoreUntil, state.revision == revision,
                       let update = state.follower.accept(pitches, at: detector.audioTime) else { return false }
                 detector.setTarget(state.follower.expected, revision: revision)
                 let schedule = state.pending == nil
@@ -61,6 +69,20 @@ final class MicrophoneInput {
             stop()
             throw error
         }
+    }
+
+    func hush(for seconds: TimeInterval) {
+        session?.withLock {
+            $0.ignoreUntil = Date().addingTimeInterval(seconds)
+            $0.pending = nil
+            $0.revision += 1
+        }
+    }
+
+    func playCheer() {
+        guard engine.isRunning, cheer.engine != nil, let buffer = CheerSound.buffer(finale: false) else { return }
+        cheer.scheduleBuffer(buffer, at: nil, options: .interrupts)
+        cheer.play()
     }
 
     func reset(_ follower: ScoreFollower) {
@@ -288,4 +310,75 @@ final class PianoOutput {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
+}
+
+@MainActor
+enum CheerSound {
+    private static var player: AVAudioPlayer?
+
+    static func play(finale: Bool) {
+        if finale {
+            let session = AVAudioSession.sharedInstance()
+            try? session.setCategory(.playback, mode: .default)
+            try? session.setActive(true)
+        }
+        guard let buffer = buffer(finale: finale), let data = wave(buffer),
+              let player = try? AVAudioPlayer(data: data) else { return }
+        player.volume = finale ? 0.9 : 0.8
+        self.player = player
+        player.play()
+    }
+
+    static func buffer(finale: Bool) -> AVAudioPCMBuffer? {
+        let rate = 48_000.0
+        let tones: [(Double, Double)] = finale
+            ? [(523.25, 0), (659.25, 0.09), (783.99, 0.18), (1046.50, 0.27)]
+            : [(1046.50, 0), (1318.51, 0.045), (1567.98, 0.09)]
+        let duration = finale ? 0.78 : 0.18
+        let count = Int(duration * rate)
+        guard count > 0,
+              let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+              let samples = buffer.floatChannelData?.pointee else { return nil }
+        buffer.frameLength = AVAudioFrameCount(count)
+        for index in 0..<count { samples[index] = 0 }
+        for (frequency, start) in tones {
+            let begin = min(count, Int(start * rate))
+            for index in begin..<count {
+                let time = Double(index - begin) / rate
+                let envelope = exp((finale ? -3.4 : -11) * time) * (1 - exp(-48 * time))
+                samples[index] += Float(sin(2 * .pi * frequency * time) * envelope * 0.22)
+            }
+        }
+        return buffer
+    }
+
+    private static func wave(_ buffer: AVAudioPCMBuffer) -> Data? {
+        guard let samples = buffer.floatChannelData?.pointee else { return nil }
+        let count = Int(buffer.frameLength)
+        let rate = UInt32(buffer.format.sampleRate)
+        var data = Data()
+        func text(_ value: String) { data.append(contentsOf: value.utf8) }
+        func u32(_ value: UInt32) { var little = value.littleEndian; data.append(Data(bytes: &little, count: 4)) }
+        func u16(_ value: UInt16) { var little = value.littleEndian; data.append(Data(bytes: &little, count: 2)) }
+        text("RIFF")
+        u32(36 + UInt32(count * 2))
+        text("WAVE")
+        text("fmt ")
+        u32(16)
+        u16(1)
+        u16(1)
+        u32(rate)
+        u32(rate * 2)
+        u16(2)
+        u16(16)
+        text("data")
+        u32(UInt32(count * 2))
+        for index in 0..<count {
+            let clamped = max(-1, min(1, samples[index]))
+            var little = Int16(clamped * 32767).littleEndian
+            data.append(Data(bytes: &little, count: 2))
+        }
+        return data
+    }
 }

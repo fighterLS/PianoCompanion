@@ -1,5 +1,41 @@
 import Foundation
 
+struct ListeningScore: Equatable {
+    private(set) var recognized = 0
+    private(set) var skipped = 0
+    private(set) var mistakes = 0
+
+    mutating func record(_ feedback: ScoreFollower.Feedback, steps: Int) {
+        switch feedback {
+        case .correct:
+            recognized += max(steps, 1)
+        case .recovered:
+            let heard = min(2, max(steps - 1, 1))
+            recognized += heard
+            skipped += max(steps - heard, 0)
+        case .wrong:
+            mistakes += 1
+        case .partial:
+            break
+        }
+    }
+
+    var percent: Int {
+        let total = recognized + skipped
+        guard total > 0 else { return 100 }
+        return min(100, Int((Double(recognized) / Double(total) * 100).rounded()))
+    }
+
+    var encouragement: String {
+        switch percent {
+        case 90...: "太棒了，弹得很稳"
+        case 75..<90: "很好，继续保持"
+        case 60..<75: "不错，再练就会更顺"
+        default: "没关系，再来一次"
+        }
+    }
+}
+
 /// One state machine per listening session. Microphone times are measured in
 /// samples, not in main-queue callback time. A seek starts a fresh instance.
 struct ScoreFollower {
@@ -21,6 +57,7 @@ struct ScoreFollower {
     private var position: Int
     private var matched = Set<Int>()
     private var chordStart: TimeInterval?
+    private var chordTouched: TimeInterval?
     private var lastMatch: TimeInterval?
     private var released = Set<Int>()
     private var pending: (time: TimeInterval, pitches: Set<Int>)?
@@ -38,15 +75,21 @@ struct ScoreFollower {
 
     mutating func accept(_ pitches: Set<Int>, at time: TimeInterval) -> Update? {
         guard !pitches.isEmpty, targets.indices.contains(position) else { return nil }
-        // One chord's notes can be confirmed a few tenths apart on a real
-        // recording. Past that, a later melody note must not finish the chord.
-        if let start = chordStart, time - start > 0.50 {
+        // Each new chord tone may arrive within half a second of the previous
+        // new one. The whole roll still has to finish inside a second, so a
+        // later melody note cannot complete a chord that has already stopped.
+        if let start = chordStart, let touched = chordTouched,
+           time - start > 1.0 || time - touched > 0.50 {
             matched.removeAll(keepingCapacity: true)
             chordStart = nil
+            chordTouched = nil
         }
         let target = expected
-        let matching = pitches.intersection(target)
-        if matching.isEmpty || (mode == .midi && matching != pitches) {
+        // A low left-hand note is often played, or only heard, an octave higher.
+        // Count that as the written key so the score does not wait forever.
+        let matching = matchedTargets(pitches, target)
+        let unexplained = pitches.filter { anchor(for: $0, in: target) == nil }
+        if matching.isEmpty || (mode == .midi && !unexplained.isEmpty) {
             if mode == .midi { clearChord() }
             if mode == .adaptive, matching.isEmpty {
                 if let recovered = recover(pitches, at: time) { return recovered }
@@ -58,7 +101,7 @@ struct ScoreFollower {
                     pending = nil
                 }
             }
-            guard let wrong = pitches.subtracting(target).min() else { return nil }
+            guard let wrong = unexplained.min() else { return nil }
             // A ringing note and its partials are not a missed key. Keep a real
             // wrong note, including the same key played again in place of the next one.
             if mode == .adaptive, ringing(pitches) { return nil }
@@ -71,10 +114,21 @@ struct ScoreFollower {
            let recovered = recoverRepeatedPitch(pitches, at: time) {
             return recovered
         }
+        if mode == .adaptive, matching != target, let recovered = recover(pitches, at: time) {
+            return recovered
+        }
 
         if chordStart == nil {
             chordStart = time
-            pending = nil
+            chordTouched = time
+            // A late chord tone used to forget the melody notes already heard
+            // after it, so an unfinished chord could not be skipped.
+            if let waiting = pending, !waiting.pitches.isDisjoint(with: target) {
+                pending = nil
+            }
+        }
+        if !matching.isSubset(of: matched) {
+            chordTouched = time
         }
         matched.formUnion(matching)
         guard matched == target else {
@@ -93,22 +147,49 @@ struct ScoreFollower {
     // Two later score events, in order, mean the missed note was passed.
     // The gap can be an eighth note, not only a fast ornament. An unfinished
     // chord can yield. A complete miss can too, after a real preceding match,
-    // and never from two identical hits.
+    // Two identical attacks can confirm a repeated written note, not a double trigger.
     private mutating func recover(_ pitches: Set<Int>, at time: TimeInterval) -> Update? {
         guard let previous = pending,
               position + 2 < targets.count,
               (0.045...1.20).contains(time - previous.time),
               previous.pitches == targets[position + 1],
-              covers(position + 2, pitches),
-              pitches != previous.pitches else { return nil }
+              covers(position + 2, pitches) else { return nil }
+        if pitches == previous.pitches {
+            // A repeated written note can be confirmed by two attacks.
+            // A quick double trigger of one key still must not skip.
+            let repeated = targets[position + 1] == targets[position + 2]
+            guard repeated, time - previous.time >= 0.20 else { return nil }
+        }
+        // The first confirming note has to be outside this chord. The second
+        // may be a pitch the chord also contains, which is how a repeated
+        // melody note shows that the chord was left behind.
+        guard previous.pitches.isDisjoint(with: expected) else { return nil }
         if matched.isEmpty {
             guard let lastMatch, previous.time - lastMatch >= 0.075 else { return nil }
             return advance(by: 3, at: time, feedback: .recovered)
         }
-        guard let start = chordStart, previous.time - start >= 0.05,
-              previous.pitches.isDisjoint(with: expected),
-              pitches.isDisjoint(with: expected) else { return nil }
+        guard matched != expected else { return nil }
+        if let start = chordStart, previous.time >= start, previous.time - start < 0.05 {
+            return nil
+        }
         return advance(by: 3, at: time, feedback: .recovered)
+    }
+
+    // Exact pitch wins. Otherwise a bass note below E3 can be its higher octave.
+    private func anchor(for pitch: Int, in target: Set<Int>) -> Int? {
+        if target.contains(pitch) { return pitch }
+        guard mode == .adaptive else { return nil }
+        return target.first { written in
+            written < 52 && pitch - written == 12
+        }
+    }
+
+    private func matchedTargets(_ pitches: Set<Int>, _ target: Set<Int>) -> Set<Int> {
+        var found = Set<Int>()
+        for pitch in pitches {
+            if let anchor = anchor(for: pitch, in: target) { found.insert(anchor) }
+        }
+        return found
     }
 
     private mutating func recoverRepeatedPitch(_ pitches: Set<Int>, at time: TimeInterval) -> Update? {
@@ -136,11 +217,12 @@ struct ScoreFollower {
     private func covers(_ index: Int, _ pitches: Set<Int>) -> Bool {
         guard targets.indices.contains(index) else { return false }
         let target = targets[index]
-        guard !target.isEmpty, target.isSubset(of: pitches) else { return false }
+        guard !target.isEmpty, matchedTargets(pitches, target) == target else { return false }
         let partials = [12, 19, 24, 28, 31]
-        return pitches.subtracting(target).allSatisfy { pitch in
-            target.contains { anchor in
-                let distance = abs(pitch - anchor)
+        return pitches.allSatisfy { pitch in
+            if anchor(for: pitch, in: target) != nil { return true }
+            return target.contains { written in
+                let distance = abs(pitch - written)
                 return distance == 1 || partials.contains { abs(distance - $0) <= 1 }
             }
         }
@@ -174,6 +256,7 @@ struct ScoreFollower {
     private mutating func clearChord() {
         matched.removeAll(keepingCapacity: true)
         chordStart = nil
+        chordTouched = nil
         pending = nil
     }
 

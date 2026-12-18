@@ -33,7 +33,19 @@ struct PracticeView: View {
                 .overlay(alignment: .top) { Divider().overlay(Studio.line) }
             }
             practiceFooter
+            if let praise = practice.praise {
+                EncouragementOverlay(praise: praise, again: practice.practiceAgain, close: { practice.dismissPraise() })
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .id(praise.token)
+                    .transition(.scale(scale: 0.82).combined(with: .opacity))
+                    .task(id: praise.token) {
+                        guard praise.score == nil else { return }
+                        try? await Task.sleep(for: .milliseconds(1200))
+                        practice.dismissPraise(matching: praise.token)
+                    }
+            }
         }
+        .animation(.spring(response: 0.38, dampingFraction: 0.72), value: practice.praise?.token)
         .foregroundStyle(Studio.ink)
         .background(Studio.white.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -94,6 +106,10 @@ struct PracticeView: View {
         HStack(spacing: 12) {
             control("chevron.left", label: "返回曲谱库") { dismiss() }
                 .accessibilityIdentifier("backToLibrary")
+            if !lessonVideos.isEmpty {
+                LessonVideoLink(videos: lessonVideos)
+                    .accessibilityIdentifier("practiceLesson")
+            }
             if canPractice {
                 measureProgress
                 feedback
@@ -244,6 +260,9 @@ struct PracticeView: View {
     }
 
     private var canPractice: Bool { scoreReady && !practice.moments.isEmpty }
+    private var lessonVideos: [LessonVideo] {
+        ExamCatalog.entries.first { $0.id == piece.id }?.lessonVideos ?? []
+    }
 
     private var feedback: some View {
         let content: (String, String, Color)
@@ -355,6 +374,114 @@ struct PracticeView: View {
         } catch {
             if !Task.isCancelled { scoreFailed = true }
         }
+    }
+}
+
+private struct EncouragementOverlay: View {
+    let praise: Praise
+    let again: () -> Void
+    let close: () -> Void
+    @State private var shown = false
+
+    var body: some View {
+        ZStack {
+            if praise.score == nil {
+                stage
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 36)
+                    .allowsHitTesting(false)
+            } else {
+                Color.black.opacity(shown ? 0.28 : 0).ignoresSafeArea()
+                finale
+            }
+        }
+        .onAppear { withAnimation(.spring(response: 0.42, dampingFraction: 0.62)) { shown = true } }
+    }
+
+    private var stage: some View {
+        VStack(spacing: 8) {
+            ZStack {
+                ForEach(0..<6, id: \.self) { index in
+                    Circle()
+                        .fill(index.isMultiple(of: 2) ? Studio.accent : Studio.amber)
+                        .frame(width: 8, height: 8)
+                        .offset(y: shown ? -42 : -6)
+                        .rotationEffect(.degrees(Double(index) * 60))
+                        .opacity(shown ? 0 : 1)
+                }
+                Image(systemName: "sparkles")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(Studio.accent)
+                    .scaleEffect(shown ? 1 : 0.4)
+                    .symbolEffect(.bounce, value: shown)
+            }
+            .frame(height: 64)
+            Text(praise.title)
+                .font(.title2.weight(.bold))
+            Text(praise.detail)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Studio.muted)
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 16)
+        .background(Studio.white, in: RoundedRectangle(cornerRadius: 22))
+        .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(Studio.mint, lineWidth: 2) }
+        .shadow(color: Studio.ink.opacity(0.12), radius: 16, y: 6)
+        .scaleEffect(shown ? 1 : 0.72)
+        .opacity(shown ? 1 : 0)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(praise.title)，\(praise.detail)")
+    }
+
+    private var finale: some View {
+        let score = praise.score ?? 0
+        let stars = score >= 90 ? 3 : (score >= 75 ? 2 : (score >= 60 ? 1 : 0))
+        return VStack(spacing: 12) {
+            Image(systemName: "star.circle.fill")
+                .font(.system(size: 46))
+                .foregroundStyle(Studio.accent)
+                .symbolEffect(.bounce, value: shown)
+                .scaleEffect(shown ? 1 : 0.6)
+            Text(praise.title)
+                .font(.title3.weight(.semibold))
+            HStack(alignment: .lastTextBaseline, spacing: 4) {
+                Text("\(score)")
+                    .font(.system(size: 64, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .contentTransition(.numericText())
+                Text("分")
+                    .font(.title2.weight(.bold))
+            }
+            .foregroundStyle(Studio.accent)
+            HStack(spacing: 6) {
+                ForEach(0..<3, id: \.self) { index in
+                    Image(systemName: index < stars ? "star.fill" : "star")
+                        .foregroundStyle(index < stars ? Studio.amber : Studio.line)
+                        .scaleEffect(shown ? 1 : 0.4)
+                        .animation(.spring(response: 0.4, dampingFraction: 0.6).delay(Double(index) * 0.08), value: shown)
+                }
+            }
+            .font(.title3)
+            .accessibilityLabel("\(stars) 颗星")
+            Text(praise.detail)
+                .font(.body.weight(.semibold))
+                .multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                Button("再练一次", action: again)
+                    .buttonStyle(.borderedProminent)
+                Button("关闭", action: close)
+                    .buttonStyle(.bordered)
+            }
+            .padding(.top, 4)
+        }
+        .padding(28)
+        .frame(maxWidth: 340)
+        .background(Studio.white, in: RoundedRectangle(cornerRadius: 24))
+        .overlay { RoundedRectangle(cornerRadius: 24).strokeBorder(Studio.line) }
+        .shadow(color: Studio.ink.opacity(0.16), radius: 22, y: 10)
+        .scaleEffect(shown ? 1 : 0.86)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("练习完成，\(score) 分，\(praise.detail)")
     }
 }
 

@@ -224,30 +224,12 @@ struct LibraryView: View {
                     .accessibilityAddTraits(.isHeader)
                 ForEach(ExamCatalog.entries.filter { $0.grade == grade && $0.group == group }) { entry in
                     if let piece = entry.piece(imported: store.imported) {
-                        row(entry.title, id: entry.id, symbol: "chevron.right", detail: nil) {
-                            open(piece)
-                        }
-                        .contextMenu {
-                            if let reference = entry.referenceScore {
-                                Link(destination: reference.url) { Label(reference.label, systemImage: "arrow.up.right.square") }
-                            }
-                            Button(piece.isImported ? "替换本地谱面" : "导入教材版谱面", systemImage: "square.and.arrow.down") {
-                                chooseFile(for: entry)
-                            }
-                            .disabled(importing)
-                        }
-                    } else if let reference = entry.referenceScore {
-                        Menu {
-                            Link(destination: reference.url) { Label(reference.label, systemImage: "arrow.up.right.square") }
-                            Button("导入本地 MusicXML", systemImage: "square.and.arrow.down") { chooseFile(for: entry) }
-                                .disabled(importing)
-                        } label: {
-                            rowLabel(entry.title, symbol: "ellipsis.circle", detail: "查看或导入")
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("piece-\(entry.id)")
+                        examLine(entry, symbol: "chevron.right", detail: nil) { open(piece) }
+                            .contextMenu { examMenu(entry, piece: piece) }
+                    } else if entry.referenceScore != nil {
+                        examLine(entry, symbol: "ellipsis.circle", detail: "查看或导入", menu: true)
                     } else {
-                        row(entry.title, id: entry.id, symbol: "square.and.arrow.down", detail: "导入谱面") {
+                        examLine(entry, symbol: "square.and.arrow.down", detail: "导入谱面") {
                             chooseFile(for: entry)
                         }
                         .disabled(importing)
@@ -321,6 +303,77 @@ struct LibraryView: View {
         .contentShape(Rectangle())
     }
 
+    private func examLine(_ entry: ExamEntry, symbol: String, detail: String?, menu: Bool = false, action: @escaping () -> Void = {}) -> some View {
+        HStack(spacing: 8) {
+            examHitTarget(entry, menu: menu, action: action) {
+                Text(entry.title)
+                    .font(.subheadline.weight(.medium))
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .foregroundStyle(Studio.ink)
+            }
+            .layoutPriority(1)
+            .accessibilityIdentifier("piece-\(entry.id)")
+            if !entry.lessonVideos.isEmpty {
+                LessonVideoLink(videos: entry.lessonVideos)
+                    .accessibilityIdentifier("lesson-\(entry.id)")
+            }
+            examHitTarget(entry, menu: menu, action: action) {
+                HStack(spacing: 10) {
+                    Spacer(minLength: 4)
+                    if let detail {
+                        Text(detail).font(.caption).lineLimit(1).foregroundStyle(Studio.muted)
+                    }
+                    Image(systemName: symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Studio.accent)
+                        .frame(width: 20)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .contentShape(Rectangle())
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 4)
+        .frame(maxWidth: .infinity, minHeight: 43, alignment: .leading)
+        .overlay(alignment: .bottom) { Divider().overlay(Studio.line) }
+    }
+
+    private func examHitTarget<Label: View>(_ entry: ExamEntry, menu: Bool, action: @escaping () -> Void, @ViewBuilder label: () -> Label) -> some View {
+        Group {
+            if menu {
+                Menu { examMenu(entry, piece: nil) } label: { label() }
+            } else {
+                Button(action: action, label: label)
+            }
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func examMenu(_ entry: ExamEntry, piece: Piece?) -> some View {
+        if !entry.lessonVideos.isEmpty {
+            Section("音乐树钢琴") {
+                ForEach(entry.lessonVideos) { video in
+                    Link(destination: video.url) { Label(video.label, systemImage: "play.rectangle") }
+                }
+            }
+        }
+        if let reference = entry.referenceScore {
+            Link(destination: reference.url) { Label(reference.label, systemImage: "arrow.up.right.square") }
+        }
+        if let piece {
+            Button(piece.isImported ? "替换本地谱面" : "导入教材版谱面", systemImage: "square.and.arrow.down") {
+                chooseFile(for: entry)
+            }
+            .disabled(importing)
+        } else {
+            Button("导入本地 MusicXML", systemImage: "square.and.arrow.down") { chooseFile(for: entry) }
+                .disabled(importing)
+        }
+    }
+
     private func chooseFile(for entry: ExamEntry?) {
         importEntry = entry
         showImporter = true
@@ -349,6 +402,41 @@ struct LibraryView: View {
                 alert = error.localizedDescription
             }
         }
+    }
+}
+
+struct LessonVideoLink: View {
+    let videos: [LessonVideo]
+
+    var body: some View {
+        Group {
+            if let video = videos.first, videos.count == 1 {
+                Link(destination: video.url) { badge }
+            } else {
+                Menu {
+                    ForEach(videos) { video in
+                        Link(destination: video.url) { Label(video.label, systemImage: "play.rectangle") }
+                    }
+                } label: {
+                    badge
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(videos.count == 1 ? "教学视频" : "教学视频，\(videos.count) 讲")
+    }
+
+    private var badge: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "play.rectangle.fill")
+            Text(videos.count > 1 ? "教学 \(videos.count)" : "教学")
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(Studio.accent)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(Studio.mint, in: Capsule())
+        .fixedSize()
     }
 }
 

@@ -26,6 +26,7 @@ final class Practice: ObservableObject {
     @Published private(set) var midiSources = 0
     @Published private(set) var finished = false
     @Published private(set) var feedback: ScoreFollower.Feedback?
+    @Published private(set) var praise: Praise?
     @Published private(set) var microphoneDenied = false
     @Published var error: String?
 
@@ -35,7 +36,10 @@ final class Practice: ObservableObject {
     private var preparing: Task<Void, Never>?
     private var targets: [Set<Int>] = []
     private var midiFollower: ScoreFollower?
+    private var listeningScore = ListeningScore()
+    private var praiseToken = 0
     private var piano: PianoOutput?
+    private static let stageTitles = ["很好", "漂亮", "不错", "就是这样", "继续"]
     private lazy var microphone = MicrophoneInput()
     private lazy var midi = MIDIInput()
 
@@ -158,6 +162,8 @@ final class Practice: ObservableObject {
         guard current != nil, !isListening, !startingInput else { return }
         stopPlayback()
         if finished { reset() }
+        listeningScore = ListeningScore()
+        praise = nil
         clearInput()
         let token = UUID()
         generation = token
@@ -223,15 +229,56 @@ final class Practice: ObservableObject {
         stopListening()
     }
 
+    func practiceAgain() {
+        praise = nil
+        reset()
+        startListening()
+    }
+
+    func dismissPraise(matching token: Int? = nil) {
+        if let token, praise?.token != token { return }
+        praise = nil
+    }
+
     private func apply(_ update: ScoreFollower.Update, token: UUID) {
         guard generation == token, isListening, current != nil else { return }
+        let before = position
+        let beforeMeasure = current?.measure
+        let steps = min(max(update.position - before, 0), moments.count - before)
+        listeningScore.record(update.feedback, steps: steps)
         let next = min(update.position, moments.count - 1)
         if position != next { position = next }
-        if update.position == moments.count {
-            stopListening()
+        if update.position >= moments.count {
+            let percent = listeningScore.percent
+            let line = listeningScore.encouragement
+            stopListening(keepPraise: true)
             finished = true
+            presentFinale(percent: percent, line: line)
+        } else if let beforeMeasure, steps > 0, let landed = moments.indices.contains(next) ? moments[next].measure : nil,
+                  landed > beforeMeasure {
+            presentStage(completed: beforeMeasure, landed: landed)
         }
         feedback = update.feedback
+    }
+
+    private func presentStage(completed: Int, landed: Int) {
+        praiseToken += 1
+        let title = Self.stageTitles[completed % Self.stageTitles.count]
+        let span = landed - completed
+        let detail = span <= 1 ? "第 \(completed) 小节完成" : "连过 \(span) 个小节"
+        praise = Praise(token: praiseToken, title: title, detail: detail, score: nil)
+        if input == .microphone {
+            microphone.hush(for: 0.24)
+            microphone.playCheer()
+        } else {
+            CheerSound.play(finale: false)
+        }
+    }
+
+    private func presentFinale(percent: Int, line: String) {
+        praiseToken += 1
+        praise = Praise(token: praiseToken, title: "练习完成", detail: line, score: percent)
+        CheerSound.play(finale: true)
     }
 
     private func preparePiano() throws -> PianoOutput {
@@ -250,7 +297,7 @@ final class Practice: ObservableObject {
         piano?.stop()
     }
 
-    private func stopListening() {
+    private func stopListening(keepPraise: Bool = false) {
         generation = UUID()
         if isListening {
             if input == .microphone { microphone.stop() } else { midi.stop() }
@@ -259,6 +306,7 @@ final class Practice: ObservableObject {
         startingInput = false
         midiSources = 0
         clearInput()
+        if !keepPraise { praise = nil }
     }
 
     private func clearInput() {
@@ -276,6 +324,8 @@ final class Practice: ObservableObject {
         position = time.flatMap { time in moments.firstIndex(where: { $0.time >= time }) }
             ?? (time == nil ? 0 : max(0, moments.count - 1))
         finished = false
+        listeningScore = ListeningScore()
+        praise = nil
         clearInput()
     }
 
@@ -284,6 +334,15 @@ final class Practice: ObservableObject {
         stopPlayback()
         position = index
         finished = false
+        listeningScore = ListeningScore()
+        praise = nil
         clearInput()
     }
+}
+
+struct Praise: Equatable {
+    let token: Int
+    let title: String
+    let detail: String
+    let score: Int?
 }

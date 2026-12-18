@@ -1,5 +1,13 @@
 import Foundation
 
+struct LessonVideo: Identifiable, Hashable {
+    let label: String
+    let bvid: String
+
+    var id: String { bvid }
+    var url: URL { URL(string: "https://www.bilibili.com/video/\(bvid)/")! }
+}
+
 struct ExamEntry: Identifiable {
     enum Group: String, CaseIterable {
         case a = "规定曲目 A 组"
@@ -25,6 +33,9 @@ struct ExamEntry: Identifiable {
         }
         return nil
     }
+
+    /// 音乐树钢琴在 B 站的手把手教学。只收录标题或封面能对上这一首的视频。
+    var lessonVideos: [LessonVideo] { ExamCatalog.lessonVideos(for: id) }
 
     static func bundledScore(for id: String, in bundle: Bundle = .main) -> URL? {
         if let url = bundle.url(forResource: id, withExtension: "musicxml", subdirectory: "ExamScores") {
@@ -80,4 +91,113 @@ enum ExamCatalog {
             }
         }
     }
+
+    static func lessonVideos(for id: String) -> [LessonVideo] {
+        lessonVideoCatalog[id] ?? []
+    }
+
+    // 音乐树钢琴（space.bilibili.com/698620295）。多讲按讲解顺序排列。
+    private static let lessonVideoCatalog: [String: [LessonVideo]] = [
+        "ccm-1-a1": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1zg411V72A"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1wb4y1m7Zr"),
+            LessonVideo(label: "第一段（新讲）", bvid: "BV1TUP1ekE6Y")
+        ],
+        "ccm-1-a2": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1EU4y1A7jB"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1e64y187eh"),
+            LessonVideo(label: "新版《德国圆舞曲》", bvid: "BV1PSAZeiEGz")
+        ],
+        "ccm-1-a3": [
+            LessonVideo(label: "讲解", bvid: "BV1534y1U7r6"),
+            LessonVideo(label: "新讲", bvid: "BV1dpAGe4EJe")
+        ],
+        "ccm-1-b3": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1yYJ46PEud")
+        ],
+        "ccm-2-a1": [
+            LessonVideo(label: "教学视频", bvid: "BV1Yv411G784")
+        ],
+        "ccm-2-a2": [
+            LessonVideo(label: "讲解", bvid: "BV1pR4y1H7ZX"),
+            LessonVideo(label: "双手合练", bvid: "BV1Mf4y1g7sX")
+        ],
+        "ccm-2-a3": [
+            LessonVideo(label: "第 1 讲", bvid: "BV19R4y1E7hn"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1aq4y1d7Ci")
+        ],
+        "ccm-2-b1": [
+            LessonVideo(label: "教学视频", bvid: "BV1vL4y1B71q")
+        ],
+        "ccm-2-b2": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1mq4y1976H"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1u44y14722")
+        ],
+        "ccm-2-b3": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1nU4y1F7YY"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1x34y1m7o8")
+        ],
+        "ccm-2-c1": [
+            LessonVideo(label: "教学视频", bvid: "BV18b4y1h7Hk")
+        ],
+        "ccm-2-c2": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1zL411G7rb"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1pL4y1B7eJ")
+        ],
+        "ccm-2-c3": [
+            LessonVideo(label: "双手合练", bvid: "BV1eq4y1573k")
+        ],
+        "ccm-3-a3": [
+            LessonVideo(label: "教学视频", bvid: "BV1hY411W7mu")
+        ],
+        "ccm-3-b2": [
+            LessonVideo(label: "双手第一段", bvid: "BV1GY411t7ZE"),
+            LessonVideo(label: "第二段", bvid: "BV1734y127q8")
+        ],
+        "ccm-3-b3": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1JP4y1N7y7"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1GP4y1w77U")
+        ],
+        "ccm-3-c1": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1qr4y167JD"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1PL4y1G7u2"),
+            LessonVideo(label: "第 3 讲", bvid: "BV1hS4y1k7Di")
+        ],
+        "ccm-4-a1": [
+            LessonVideo(label: "第 1 讲", bvid: "BV13S4y1e7FY"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1mB4y127Vs")
+        ],
+        "ccm-4-a2": [
+            LessonVideo(label: "讲解", bvid: "BV1TG4y1h7tv"),
+            LessonVideo(label: "第 2 讲", bvid: "BV19m4y1c7jj"),
+            LessonVideo(label: "练习要领", bvid: "BV1Zz4y1W71v")
+        ],
+        "ccm-4-a3": [
+            LessonVideo(label: "教学视频", bvid: "BV1qK411S7Mf")
+        ],
+        "ccm-4-b1": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1aW4y1775q"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1FK411m7fp")
+        ],
+        "ccm-4-b2": [
+            LessonVideo(label: "第 1 讲", bvid: "BV17P411g7pF"),
+            LessonVideo(label: "第 2 讲", bvid: "BV1dJ4m1Y7m3")
+        ],
+        "ccm-4-c1": [
+            LessonVideo(label: "第 1 讲", bvid: "BV1Ydtv6fEBQ")
+        ],
+        "ccm-4-c3": [
+            LessonVideo(label: "第 30 小节起", bvid: "BV16Tjy6PEtQ")
+        ],
+        "ccm-6-a2": [
+            LessonVideo(label: "讲解", bvid: "BV14z4y1L7Vs"),
+            LessonVideo(label: "新讲", bvid: "BV1xWD1BwEZJ")
+        ],
+        "ccm-6-b3": [
+            LessonVideo(label: "教学视频", bvid: "BV1xy4y1A73j")
+        ],
+        "ccm-6-c1": [
+            LessonVideo(label: "第 7–12 小节", bvid: "BV1kw41187UY")
+        ]
+    ]
 }
