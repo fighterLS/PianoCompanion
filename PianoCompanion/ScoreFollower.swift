@@ -41,7 +41,8 @@ struct ScoreFollower {
         // One chord's notes can be confirmed a few tenths apart on a real
         // recording. Past that, a later melody note must not finish the chord.
         if let start = chordStart, time - start > 0.50 {
-            clearChord()
+            matched.removeAll(keepingCapacity: true)
+            chordStart = nil
         }
         let target = expected
         let matching = pitches.intersection(target)
@@ -51,8 +52,8 @@ struct ScoreFollower {
                 if let recovered = recover(pitches, at: time) { return recovered }
                 // Remember the next score event. A second one can release a
                 // partial chord or a single missed note.
-                if position + 1 < targets.count, pitches == targets[position + 1] {
-                    pending = (time, pitches)
+                if position + 1 < targets.count, covers(position + 1, pitches) {
+                    pending = (time, targets[position + 1])
                 } else {
                     pending = nil
                 }
@@ -89,17 +90,19 @@ struct ScoreFollower {
         return advance(by: 1, at: time, feedback: .correct)
     }
 
-    // Two later score events, in order, mean the player has moved on. An
-    // unfinished chord can yield. A completely missed single note can too,
-    // but only after a real preceding match and never from two identical hits.
+    // Two later score events, in order, mean the missed note was passed.
+    // The gap can be an eighth note, not only a fast ornament. An unfinished
+    // chord can yield. A complete miss can too, after a real preceding match,
+    // and never from two identical hits.
     private mutating func recover(_ pitches: Set<Int>, at time: TimeInterval) -> Update? {
         guard let previous = pending,
               position + 2 < targets.count,
-              (0.045...0.22).contains(time - previous.time),
+              (0.045...1.20).contains(time - previous.time),
               previous.pitches == targets[position + 1],
-              pitches == targets[position + 2], pitches != previous.pitches else { return nil }
+              covers(position + 2, pitches),
+              pitches != previous.pitches else { return nil }
         if matched.isEmpty {
-            guard let lastMatch, (0.075...0.40).contains(previous.time - lastMatch) else { return nil }
+            guard let lastMatch, previous.time - lastMatch >= 0.075 else { return nil }
             return advance(by: 3, at: time, feedback: .recovered)
         }
         guard let start = chordStart, previous.time - start >= 0.05,
@@ -127,6 +130,20 @@ struct ScoreFollower {
         guard high <= low * 1.45, (0.07...0.16).contains(low),
               (low * 1.5...low * 2.6).contains(time - lastMatch) else { return nil }
         return advance(by: 2, at: time, feedback: .recovered)
+    }
+
+    // The heard notes contain one score event. Extra peaks may be its partials.
+    private func covers(_ index: Int, _ pitches: Set<Int>) -> Bool {
+        guard targets.indices.contains(index) else { return false }
+        let target = targets[index]
+        guard !target.isEmpty, target.isSubset(of: pitches) else { return false }
+        let partials = [12, 19, 24, 28, 31]
+        return pitches.subtracting(target).allSatisfy { pitch in
+            target.contains { anchor in
+                let distance = abs(pitch - anchor)
+                return distance == 1 || partials.contains { abs(distance - $0) <= 1 }
+            }
+        }
     }
 
     // A neighbour of the note we expect, or a partial of one we already heard,
