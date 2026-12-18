@@ -32,6 +32,7 @@ final class Practice: ObservableObject {
     private var score: ScoreData?
     private var generation = UUID()
     private var playback: Task<Void, Never>?
+    private var preparing: Task<Void, Never>?
     private var targets: [Set<Int>] = []
     private var midiFollower: ScoreFollower?
     private var piano: PianoOutput?
@@ -88,7 +89,7 @@ final class Practice: ObservableObject {
 
     func togglePlayback() {
         if isPlaying { stopPlayback(); return }
-        guard !moments.isEmpty, let score else { return }
+        guard !moments.isEmpty, score != nil else { return }
         stopListening()
         if finished { reset() }
         let output: PianoOutput
@@ -99,12 +100,36 @@ final class Practice: ObservableObject {
         }
         isPlaying = true
         let rate = speed
+        let start = position
+        let notes = playbackNotes(from: start, rate: rate)
+        preparing?.cancel()
+        preparing = Task { [weak self] in
+            await output.warmup(notes)
+            guard let self, !Task.isCancelled, isPlaying else { return }
+            beginPlayback(output, from: start, rate: rate)
+        }
+    }
+
+    private func playbackNotes(from index: Int, rate: Double) -> [(pitch: Int, duration: Double)] {
+        guard moments.indices.contains(index) else { return [] }
+        var notes: [(pitch: Int, duration: Double)] = []
+        for moment in moments[index...] {
+            for group in Dictionary(grouping: moment.notes, by: \.pitch).values {
+                guard let note = group.max(by: { $0.duration < $1.duration }) else { continue }
+                notes.append((note.pitch, note.duration / rate))
+            }
+        }
+        return notes
+    }
+
+    private func beginPlayback(_ output: PianoOutput, from start: Int, rate: Double) {
+        guard let score, moments.indices.contains(start) else { return }
         let clock = ContinuousClock()
         let started = clock.now
-        let origin = moments[position].time
+        let origin = moments[start].time
         playback = Task { [weak self] in
             guard let self else { return }
-            for index in position..<moments.count {
+            for index in start..<moments.count {
                 guard !Task.isCancelled else { return }
                 let moment = moments[index]
                 try? await clock.sleep(until: started.advanced(by: .seconds(max(0, (moment.time - origin) / rate))))
@@ -217,6 +242,8 @@ final class Practice: ObservableObject {
     }
 
     private func stopPlayback() {
+        preparing?.cancel()
+        preparing = nil
         playback?.cancel()
         playback = nil
         isPlaying = false

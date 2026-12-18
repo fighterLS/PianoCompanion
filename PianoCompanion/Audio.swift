@@ -144,9 +144,11 @@ final class MIDIInput {
 final class PianoOutput {
     private let engine = AVAudioEngine()
     private let format = AVAudioFormat(standardFormatWithSampleRate: 48_000, channels: 1)!
-    private let players = (0..<16).map { _ in AVAudioPlayerNode() }
+    private let players = (0..<24).map { _ in AVAudioPlayerNode() }
     private var nextPlayer = 0
-    private var soundCache: [Int: AVAudioPCMBuffer] = [:]
+    private var heldCache: [Int: AVAudioPCMBuffer] = [:]
+    private var heldSeconds: [Int: Double] = [:]
+    private var clipCache: [Int: AVAudioPCMBuffer] = [:]
 
     init() {
         for player in players {
@@ -163,25 +165,120 @@ final class PianoOutput {
         try engine.start()
     }
 
+    /// Renders each pitch once, off the main actor, then trims it to the written durations.
+    /// Playback only schedules those finished buffers.
+    func warmup(_ notes: [(pitch: Int, duration: Double)]) async {
+        var neededHeld: [Int: Double] = [:]
+        var clips: [(key: Int, pitch: Int, seconds: Double)] = []
+        var seen = Set<Int>()
+        for note in notes {
+            guard (21...108).contains(note.pitch) else { continue }
+            let (key, seconds) = Self.quantized(note.pitch, note.duration)
+            let held = seconds + PianoTone.tail(for: note.pitch)
+            if held > (heldSeconds[note.pitch] ?? 0) {
+                neededHeld[note.pitch] = max(neededHeld[note.pitch] ?? 0, held)
+            }
+            if clipCache[key] == nil, seen.insert(key).inserted {
+                clips.append((key, note.pitch, seconds))
+            }
+        }
+        guard !neededHeld.isEmpty || !clips.isEmpty else { return }
+        let rate = format.sampleRate
+        let existing = heldCache
+        let prepared = await Self.prepare(neededHeld, clips: clips, existing: existing, rate: rate)
+        guard !Task.isCancelled else { return }
+        for item in prepared.held {
+            if item.seconds >= (heldSeconds[item.pitch] ?? 0) {
+                heldCache[item.pitch] = item.buffer
+                heldSeconds[item.pitch] = item.seconds
+            }
+        }
+        for item in prepared.clips {
+            clipCache[item.key] = item.buffer
+        }
+    }
+
     func play(_ pitch: Int, duration: Double, count: Int = 1) {
         guard engine.isRunning, (21...108).contains(pitch) else { return }
-        let milliseconds = Int((min(3, max(0.10, duration)) * 20).rounded()) * 50
-        let key = pitch * 10_000 + milliseconds
-        let sound: AVAudioPCMBuffer
-        if let cached = soundCache[key] {
-            sound = cached
-        } else {
-            guard let rendered = makeSound(pitch, duration: Double(milliseconds) / 1000) else { return }
-            if soundCache.count >= 40 { soundCache.removeAll(keepingCapacity: true) }
-            soundCache[key] = rendered
-            sound = rendered
-        }
+        let (key, _) = Self.quantized(pitch, duration)
+        guard let sound = clipCache[key] else { return }
         let player = players[nextPlayer]
         nextPlayer = (nextPlayer + 1) % players.count
         player.stop()
         player.volume = Float(0.85 / sqrt(Double(max(1, count))))
         player.scheduleBuffer(sound)
         player.play()
+    }
+
+    private static func quantized(_ pitch: Int, _ duration: Double) -> (key: Int, seconds: Double) {
+        let milliseconds = Int((min(3, max(0.10, duration)) * 20).rounded()) * 50
+        return (pitch * 10_000 + milliseconds, Double(milliseconds) / 1000)
+    }
+
+    private struct HeldTone: @unchecked Sendable {
+        let pitch: Int
+        let seconds: Double
+        let buffer: AVAudioPCMBuffer
+    }
+
+    private struct ClipTone: @unchecked Sendable {
+        let key: Int
+        let buffer: AVAudioPCMBuffer
+    }
+
+    private nonisolated static func prepare(
+        _ neededHeld: [Int: Double],
+        clips: [(key: Int, pitch: Int, seconds: Double)],
+        existing: [Int: AVAudioPCMBuffer],
+        rate: Double
+    ) async -> (held: [HeldTone], clips: [ClipTone]) {
+        let held = await withTaskGroup(of: HeldTone?.self) { group in
+            for (pitch, seconds) in neededHeld {
+                group.addTask {
+                    guard !Task.isCancelled else { return nil }
+                    let frames = Int(seconds * rate)
+                    guard frames > 0,
+                          let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
+                          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
+                          let samples = buffer.floatChannelData?.pointee else { return nil }
+                    buffer.frameLength = AVAudioFrameCount(frames)
+                    PianoTone.render(pitch: pitch, duration: seconds, rate: rate, into: samples, count: frames)
+                    return HeldTone(pitch: pitch, seconds: seconds, buffer: buffer)
+                }
+            }
+            var result: [HeldTone] = []
+            for await item in group {
+                if let item { result.append(item) }
+            }
+            return result
+        }
+        var sources = existing
+        for item in held {
+            sources[item.pitch] = item.buffer
+        }
+        let clipped = await withTaskGroup(of: ClipTone?.self) { group in
+            for clip in clips {
+                guard let source = sources[clip.pitch], let samples = source.floatChannelData?.pointee else { continue }
+                let heldCount = Int(source.frameLength)
+                group.addTask {
+                    guard !Task.isCancelled else { return nil }
+                    let count = Int((clip.seconds + PianoTone.tail(for: clip.pitch)) * rate)
+                    guard count > 0,
+                          let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: 1),
+                          let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
+                          let destination = buffer.floatChannelData?.pointee else { return nil }
+                    buffer.frameLength = AVAudioFrameCount(count)
+                    PianoTone.applyDamper(held: samples, heldCount: heldCount, pitch: clip.pitch, duration: clip.seconds, rate: rate, into: destination, count: count)
+                    return ClipTone(key: clip.key, buffer: buffer)
+                }
+            }
+            var result: [ClipTone] = []
+            for await item in group {
+                if let item { result.append(item) }
+            }
+            return result
+        }
+        return (held, clipped)
     }
 
     func stop() {
@@ -191,52 +288,4 @@ final class PianoOutput {
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private func makeSound(_ pitch: Int, duration: Double) -> AVAudioPCMBuffer? {
-        let rate = format.sampleRate
-        let length = AVAudioFrameCount((duration + 0.08) * rate)
-        guard let sound = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: length),
-              let samples = sound.floatChannelData?.pointee else { return nil }
-        sound.frameLength = length
-        let fundamental = 440 * pow(2, Double(pitch - 69) / 12)
-        // Low notes need more partials to reach the same brightness; high notes roll off sooner.
-        let rolloff = pitch < 52 ? 0.74 : pitch < 76 ? 0.55 : 0.7
-        let maxPartials = pitch < 48 ? 64 : pitch < 60 ? 40 : 22
-        let ceiling = min(rate * 0.45, pitch < 60 ? 6_500 : 10_000)
-        var partials: [(weight: Double, damp: Double, sinStep: Double, cosStep: Double)] = []
-        for index in 0..<maxPartials {
-            let frequency = fundamental * Double(index + 1) * sqrt(1 + 0.00028 * Double(index * index))
-            if frequency >= ceiling { break }
-            let decay = Double(index) * 1.15 + Double(index * index) * 0.04
-            let angle = 2 * .pi * frequency / rate
-            partials.append((pow(Double(index + 1), -rolloff), exp(-decay / rate), sin(angle), cos(angle)))
-        }
-        var oscillators = partials.map { _ in (sine: 0.0, cosine: 1.0, level: 1.0) }
-        let bodyStep = exp(-2.1 / rate)
-        var body = 1.0
-        var noiseLow = 0.0
-        var noiseState = UInt32(1_664_525 &+ pitch &* 1_013_904_223)
-        for frame in 0..<Int(length) {
-            let time = Double(frame) / rate
-            let release = max(0, min(1, (duration + 0.08 - time) / 0.12))
-            let envelope = min(1, time / 0.0012) * body * release
-            var wave = 0.0
-            for index in partials.indices {
-                let partial = partials[index]
-                let sine = oscillators[index].sine
-                let cosine = oscillators[index].cosine
-                oscillators[index].sine = sine * partial.cosStep + cosine * partial.sinStep
-                oscillators[index].cosine = cosine * partial.cosStep - sine * partial.sinStep
-                oscillators[index].level *= partial.damp
-                wave += partial.weight * oscillators[index].sine * oscillators[index].level
-            }
-            noiseState = noiseState &* 1_664_525 &+ 1_013_904_223
-            let noise = Double(Int32(bitPattern: noiseState)) / Double(Int32.max)
-            noiseLow += (noise - noiseLow) * 0.12
-            let burst = min(1, time / 0.0008) * max(0, 1 - time / 0.016)
-            let raw = wave * envelope * 0.32 + (noise - noiseLow) * burst * 0.08
-            samples[frame] = Float(raw / (1 + 0.85 * abs(raw)))
-            body *= bodyStep
-        }
-        return sound
-    }
 }
